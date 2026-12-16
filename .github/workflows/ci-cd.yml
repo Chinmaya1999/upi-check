@@ -178,7 +178,7 @@ jobs:
       - name: Nightly DB backup cron
         run: |
           ssh -i ~/.ssh/deploy.pem "$SERVER_USER@$SERVER_HOST" \
-            "(crontab -l 2>/dev/null | grep -v backup-db.sh; echo '0 21 * * * bash \$HOME/paisa/backup-db.sh >> \$HOME/paisa/backups/cron.log 2>&1') | crontab -"
+            "(command -v crontab >/dev/null || (sudo dnf install -y cronie >/dev/null && sudo systemctl enable --now crond)); (crontab -l 2>/dev/null | grep -v backup-db.sh; echo '0 21 * * * bash \$HOME/paisa/backup-db.sh >> \$HOME/paisa/backups/cron.log 2>&1') | crontab -"
       - name: Install nginx ports for Paisa (8090 API, 8091 admin)
         run: |
           ssh -i ~/.ssh/deploy.pem "$SERVER_USER@$SERVER_HOST" \
