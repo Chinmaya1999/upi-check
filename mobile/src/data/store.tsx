@@ -1,6 +1,6 @@
 import { AppState } from 'react-native';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { BUNDLE_NOTE, attributeApps, buildDashboard, buildInsights, ingestBatch, isGenuineTxnText, type Dashboard, type RawTransaction, type Transaction } from '@upi/core';
+import { BUNDLE_NOTE, attributeApps, extractMerchant, buildDashboard, buildInsights, ingestBatch, isGenuineTxnText, type Dashboard, type RawTransaction, type Transaction } from '@upi/core';
 import * as db from './db';
 import { ensureNotifyPermission, ensureReceiveSms, hasSmsPermission, lockScreenCardEnabled, postNotification, pushWidget, readInbox } from './inbox';
 import { dedupeNear } from './dedupe';
@@ -229,6 +229,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           }).map((t) => t.id);
           if (junk.length) { await db.deleteMany(junk); pushToServer(junk); await refresh(); }
           await db.setMeta('cleanup3', '1');
+        }
+        // One-time: older builds titled payee-less bank alerts with the raw SMS text. Relabel them ("Bank debit", "Money received", or the named payee).
+        if ((await db.getMeta('merchant2')) !== '1') {
+          const changed = (await db.loadAll())
+            .filter((t) => t.sources.includes('sms') && !t.sources.includes('manual'))
+            .map((t) => ({ ...t, merchant: extractMerchant(t.narration, t.direction) }));
+          const current = new Map((await db.loadAll()).map((t) => [t.id, t.merchant]));
+          const diff = changed.filter((t) => current.get(t.id) !== t.merchant);
+          if (diff.length) { await db.upsertMany(diff); await refresh(); }
+          await db.setMeta('merchant2', '1');
         }
         if (await hasSmsPermission()) { await ensureReceiveSms(); await syncDevice(); }
         if (await lockScreenCardEnabled()) await ensureNotifyPermission(); // the lock-screen card is a notification

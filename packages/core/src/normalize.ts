@@ -72,7 +72,7 @@ export function detectChannel(narration: string): PaymentChannel {
 }
 
 /** Best-effort merchant label pulled from common bank narration formats. */
-export function extractMerchant(narration: string): string {
+export function extractMerchant(narration: string, direction?: TxnDirection): string {
   const parts = narration.split('/').map((p) => p.trim());
   if (/^UPI$/i.test(parts[0] ?? '') && parts.length >= 4) {
     // UPI/<type>/<rrn>/<name>/...  or UPI/<rrn>/<name>/...
@@ -81,6 +81,13 @@ export function extractMerchant(narration: string): string {
   }
   const m = narration.match(/(?:paid to|sent to|received from|at)\s+([A-Za-z0-9 &.'-]{2,40})/i);
   if (m) return tidy(m[1]!);
+  // Free-text bank alert ("debited from a/c ... trf to RAHUL Ref ..."): take the name after to/from, unless it is the user's own account.
+  const party = narration.match(/\b(?:trf to|transfer(?:red)? to|to|from)\s+(?!your\b|a\/c|ac\b|acct?\b|account|card|vpa\b|self\b|beneficiary|\d)([A-Za-z][A-Za-z0-9 &.'-]{1,30}?)(?=\s+(?:on|ref|upi|via|using|txn|at|bal|avl|call|dt)\b|[.,;(]|$)/i)?.[1];
+  if (party && !/\b(?:bank|a\/c)\b/i.test(party)) return tidy(party);
+  // A raw alert has no payee to show: label it by what happened instead of echoing the SMS text.
+  if (/^(?:rs\.?|inr|₹)\s*[\d,]/i.test(narration.trim()) || /\b(?:debited|credited)\b/i.test(narration)) {
+    return direction === 'credit' ? 'Money received' : direction === 'debit' ? 'Bank debit' : 'Bank transaction';
+  }
   return tidy(narration.replace(/\d{6,}/g, '').slice(0, 40)) || 'Unknown';
 }
 

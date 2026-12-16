@@ -63,3 +63,16 @@ describe('bank SMS formats (what each bank\'s debit / credit alert looks like)',
     it(`ignores: ${body.slice(0, 55)}…`, () => expect(parseBankSms({ id: 2, address: sender, body, date: T })).toBeNull());
   }
 });
+
+import { extractMerchant } from '../src';
+describe('merchant label for alerts without a payee', () => {
+  it('Airtel-style alert (no payee) is labelled by what happened, not by raw SMS text', () => {
+    const body = 'Rs. 40.00 debited from Airtel Payments Bank a/c Txn ID 635096046558 Bal:226.60 Call 180023400 for help';
+    expect(extractMerchant(body, 'debit')).toBe('Bank debit');
+    expect(extractMerchant('Rs. 40.00 credited to Airtel Payments Bank a/c Txn ID 635096046558', 'credit')).toBe('Money received');
+  });
+  it('takes the name after "trf to" / "from" when the SMS has one', () => {
+    expect(extractMerchant('A/c XX1234 debited INR 100.00 Dt 04-11-26 18:20 trf to RAHUL Ref 412345678913 -PNB', 'debit')).toBe('Rahul');
+    expect(extractMerchant('Acct XX123 credited with Rs 1,000.00 on 04-Nov-26 from PRIYA. UPI:412345678908', 'credit')).toBe('Priya');
+  });
+});

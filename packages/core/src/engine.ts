@@ -148,7 +148,7 @@ export function ingest(raw: RawTransaction, ctx: IngestContext): IngestOutcome {
   if (!direction) return reject('cannot determine debit/credit');
 
   const hasTime = /[T ]\d{1,2}:\d{2}/.test(raw.date) && !/T00:00:00(\+05:30)?$/.test(occurredAt);
-  const merchant = extractMerchant(raw.narration);
+  const merchant = extractMerchant(raw.narration, direction);
   const cat = categorize(merchant, raw.narration, direction);
   const base: Transaction = {
     id: (ctx.newId ?? defaultId)(),

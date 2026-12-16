@@ -8,6 +8,7 @@ const BANKS: { re: RegExp; id: string; name: string; short: string; bg: string; 
   { re: /^(PYTM|PAYTM|PPBL)/, id: 'paytmbank', name: 'Paytm Payments Bank', short: 'P', bg: '#00B9F1' },
   { re: /^(JIOPAY|JPBL|JIOBNK)/, id: 'jio', name: 'Jio Payments Bank', short: 'Jio', bg: '#0A2885' },
   { re: /^(IPPB|INDPOST)/, id: 'ippb', name: 'India Post Payments Bank', short: 'IP', bg: '#D32F2F' },
+  { re: /^(SLC|SLICE)/, id: 'slice', name: 'slice bank', short: 's', bg: '#6B2FD6' },
   { re: /^(HDFC)/, id: 'hdfc', name: 'HDFC Bank', short: 'H', bg: '#004C8F' },
   { re: /^(SBI|SBM|SBIN)/, id: 'sbi', name: 'State Bank of India', short: 'SBI', bg: '#1C74D0' },
   { re: /^(ICICI)/, id: 'icici', name: 'ICICI Bank', short: 'i', bg: '#F37E20' },
