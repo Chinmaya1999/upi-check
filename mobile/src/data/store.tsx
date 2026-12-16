@@ -7,6 +7,13 @@ import { dedupeNear } from './dedupe';
 import { DEFAULT_PREFS, PERIOD_LABEL, dueAlerts, spentIn, statuses, tightest, type Limits, type Notif, type Period, type Prefs } from './budgets';
 import * as api from './api';
 
+/** SMS transactions whose category differs under the current rules (only the changed ones). Manual and refund rows are left alone. */
+const recategorized = (list: Transaction[]): Transaction[] => list
+  .filter((t) => t.sources.includes('sms') && !t.sources.includes('manual') && t.kind !== 'refund' && t.kind !== 'reversal')
+  .map((t) => ({ t, c: categorize(t.merchant, t.narration, t.direction) }))
+  .filter(({ t, c }) => c.categoryId !== t.categoryId || c.needsReview !== t.needsReview)
+  .map(({ t, c }) => ({ ...t, categoryId: c.categoryId, needsReview: c.needsReview }));
+
 export interface SyncResult { added: number; scannedSms: number; message: string }
 
 interface StoreCtx {
@@ -136,7 +143,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const pullFromServer = useCallback(async () => {
     const r = await api.pullTransactions();
     const real = r.transactions.filter((t) => !t.accountId.startsWith('demo-'));
-    if (real.length) await db.upsertMany(real);
+    // Backups made by older builds carry the old categories, and they arrive after the one-time migration has run.
+    const fixed = new Map(recategorized(real).map((t) => [t.id, t]));
+    if (real.length) await db.upsertMany(real.map((t) => fixed.get(t.id) ?? t));
     await refresh();
     return real.length;
   }, [refresh]);
@@ -242,12 +251,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
         // One-time: apply the new EMI / SIP / Salary categories to alerts already on the phone.
         if ((await db.getMeta('cat2')) !== '1') {
-          const all = await db.loadAll();
-          const diff = all
-            .filter((t) => t.sources.includes('sms') && !t.sources.includes('manual') && t.kind !== 'refund' && t.kind !== 'reversal')
-            .map((t) => ({ t, c: categorize(t.merchant, t.narration, t.direction) }))
-            .filter(({ t, c }) => c.categoryId !== t.categoryId || c.needsReview !== t.needsReview)
-            .map(({ t, c }) => ({ ...t, categoryId: c.categoryId, needsReview: c.needsReview }));
+          const diff = recategorized(await db.loadAll());
           if (diff.length) { await db.upsertMany(diff); await refresh(); }
           await db.setMeta('cat2', '1');
         }
