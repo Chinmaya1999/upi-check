@@ -55,10 +55,6 @@ export function AnalyticsHeader() {
 
   return (
     <View style={{ gap: space.lg, marginBottom: space.sm }}>
-      <View>
-        <Text style={{ color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.8 }}>Reports</Text>
-        <Text style={{ color: colors.textMuted, marginTop: 2 }}>Where your money goes, and comes from.</Text>
-      </View>
 
       <View style={{ flexDirection: 'row', backgroundColor: colors.cardAlt, borderRadius: 16, padding: 4 }}>
         {PERIODS.map((p) => (

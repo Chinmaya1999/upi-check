@@ -10,7 +10,7 @@ export type MotionName = 'smooth' | 'bouncy' | 'snappy' | 'calm' | 'off';
 export type CardStyle = 'elevated' | 'outlined' | 'flat' | 'brutal';
 export type TabBarStyle = 'floating' | 'docked' | 'pill' | 'icons' | 'underline' | 'center';
 /** How the Home screen is composed (not just coloured): the structure of the page itself. */
-export type HomeLayout = 'classic' | 'bento' | 'minimal' | 'compact' | 'focus';
+export type HomeLayout = 'classic' | 'bento' | 'minimal' | 'compact' | 'focus' | 'deck' | 'timeline';
 /** The big "You spent today" banner: gradient card, flat colour card, bare poster type, or a payment-card look. */
 export type HeroStyle = 'gradient' | 'solid' | 'poster' | 'card';
 /** Transaction lists: one grouped card, a separate card per row, or plain rows with hairlines. */
@@ -248,6 +248,24 @@ const STRUCTURAL: BaseDesign[] = [
     hero: { colors: ['#FFD60A', '#FFD60A', '#FFC300'], orbs: ['rgba(0,0,0,0.10)', 'rgba(0,0,0,0.06)', 'rgba(0,0,0,0.08)'] },
     shape: { card: 6, control: 4, tab: 0 }, cardStyle: 'brutal', tabBar: 'docked', motion: 'snappy',
     home: 'bento', heroStyle: 'solid', rows: 'cards', density: 'cozy',
+  },
+  {
+    id: 'pulse', name: 'Pulse Deck', tagline: 'Swipe a deck of big number cards sideways. The header stays pinned; only the transactions underneath scroll.',
+    brand: '#FF6B4A', brandLight: '#E5482A', ...status,
+    dark: { bg: '#120F10', card: '#1E1819', cardAlt: '#2A2123', text: '#FFF4F0', textMuted: '#A99590', border: '#352A2C', skeleton: '#231C1D', shadow: '#000000' },
+    light: { bg: '#FFF6F2', card: '#FFFFFF', cardAlt: '#FFE6DD', text: '#2A1612', textMuted: '#8C6B62', border: '#F4D6CB', skeleton: '#F7E1D8', shadow: '#E5482A' },
+    hero: { colors: ['#7A1F0E', '#E5482A', '#FF9B6A'], orbs: ['rgba(255,255,255,0.20)', 'rgba(255,214,170,0.22)', 'rgba(255,255,255,0.12)'] },
+    shape: { card: 26, control: 16, tab: 28 }, cardStyle: 'flat', tabBar: 'pill', motion: 'bouncy',
+    home: 'deck', heroStyle: 'card', rows: 'cards', density: 'cozy',
+  },
+  {
+    id: 'chronicle', name: 'Chronicle Timeline', tagline: 'A week strip pinned on top, and your day told as a timeline down the page. Tap a day to travel through time.',
+    brand: '#4C8DFF', brandLight: '#1F5FD6', ...status,
+    dark: { bg: '#0A0E17', card: '#121826', cardAlt: '#1A2234', text: '#EAF1FF', textMuted: '#8795B0', border: '#222C42', skeleton: '#151C2C', shadow: '#000000' },
+    light: { bg: '#F3F6FC', card: '#FFFFFF', cardAlt: '#E3EBFA', text: '#0E1A33', textMuted: '#62728F', border: '#D8E2F5', skeleton: '#E1E9F7', shadow: '#1F5FD6' },
+    hero: { colors: ['#0B1F4D', '#1F5FD6', '#7FB0FF'], orbs: ['rgba(255,255,255,0.18)', 'rgba(127,176,255,0.24)', 'rgba(255,255,255,0.12)'] },
+    shape: { card: 18, control: 12, tab: 22 }, cardStyle: 'outlined', tabBar: 'docked', motion: 'smooth',
+    home: 'timeline', heroStyle: 'solid', rows: 'flat', density: 'cozy',
   },
 ];
 

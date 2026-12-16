@@ -98,7 +98,7 @@ export function CategoriesScreen({ visible, onClose, initialCategory }: { visibl
           <Tap onPress={back} label={cat ? 'Back to categories' : 'Close'}><Ionicons name={cat ? 'arrow-back' : 'close'} size={26} color={colors.text} /></Tap>
           <Text style={{ flex: 1, color: colors.text, fontSize: 22, fontWeight: '800' }}>{selected ? meta(selected.categoryId).label : cat ? meta(cat).label : 'Spending by category'}</Text>
         </View>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: 60, gap: space.md }}>
+        <View style={{ paddingHorizontal: space.lg, gap: space.sm, paddingBottom: space.sm, borderBottomWidth: 1, borderBottomColor: colors.border }}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
             {PRESETS.map((p) => (
               <Tap key={p.id} onPress={() => setPreset(p.id)} label={`Range ${p.label}`}
@@ -115,6 +115,8 @@ export function CategoriesScreen({ visible, onClose, initialCategory }: { visibl
           ) : null}
           <Text style={{ color: colors.textMuted, fontSize: 12.5 }}>{rangeText} · only genuine bank debit/credit alerts</Text>
 
+        </View>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: 60, gap: space.md }}>
           {!cat ? (
             <>
               <Card style={{ flexDirection: 'row', gap: 8 }}>

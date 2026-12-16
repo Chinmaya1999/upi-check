@@ -125,7 +125,7 @@ export function TransactionsScreen() {
     <View style={{ marginHorizontal: -space.lg }}>
       <FlatList
         horizontal showsHorizontalScrollIndicator={false} data={[{ all: true } as never, ...banks]} keyExtractor={(b: BankCard | { all: true }, i) => ('all' in b ? 'all' : b.bank.id) + i}
-        contentContainerStyle={{ paddingHorizontal: space.lg, gap: 12, paddingVertical: 6 }}
+        contentContainerStyle={{ paddingHorizontal: space.lg, gap: 8, paddingVertical: 2 }}
         renderItem={({ item, index }: { item: BankCard | { all: true }; index: number }) => {
           const isAll = 'all' in item;
           const on = isAll ? !selected : selected?.bank.id === item.bank.id;
@@ -133,27 +133,14 @@ export function TransactionsScreen() {
           return (
             <Animated.View entering={reduce ? undefined : FadeInRight.delay(index * 70).duration(380)}>
               <Tap onPress={() => setBankId(isAll ? null : item.bank.id)} label={isAll ? 'All banks' : item.bank.name}
-                style={{ width: 196, padding: 14, borderRadius: 22, gap: 10, backgroundColor: on ? (c ? c.bank.bg : colors.chipOn) : colors.card, borderWidth: on ? 0 : 1, borderColor: colors.border }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  {c ? <BankBadge bank={on ? { ...c.bank, bg: 'rgba(255,255,255,0.22)' } : c.bank} size={38} /> : (
-                    <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: on ? 'rgba(255,255,255,0.2)' : colors.cardAlt, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="apps" size={19} color={on ? '#fff' : colors.text} /></View>
-                  )}
-                  <View style={{ flex: 1 }}>
-                    <Text numberOfLines={1} style={{ color: on ? '#fff' : colors.text, fontWeight: '800', fontSize: 13.5 }}>{c ? c.bank.name.replace(/ (Payments )?Bank$/, '') : 'All banks'}</Text>
-                    <Text style={{ color: on ? 'rgba(255,255,255,0.75)' : colors.textMuted, fontSize: 11.5 }}>{c ? (c.bank.last4 ? `A/c ••${c.bank.last4}` : 'Account') : `${banks.length} accounts`}</Text>
-                  </View>
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 8, paddingRight: 14, height: 46, borderRadius: 23, backgroundColor: on ? (c ? c.bank.bg : colors.chipOn) : colors.card, borderWidth: on ? 0 : 1, borderColor: colors.border }}>
+                {c ? <BankBadge bank={on ? { ...c.bank, bg: 'rgba(255,255,255,0.22)' } : c.bank} size={30} /> : (
+                  <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: on ? 'rgba(255,255,255,0.2)' : colors.cardAlt, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="apps" size={16} color={on ? '#fff' : colors.text} /></View>
+                )}
+                <View>
+                  <Text numberOfLines={1} style={{ color: on ? '#fff' : colors.text, fontWeight: '800', fontSize: 12.5 }}>{c ? c.bank.name.replace(/ (Payments )?Bank$/, '') : 'All banks'}</Text>
+                  <Text numberOfLines={1} style={{ color: on ? 'rgba(255,255,255,0.8)' : colors.textMuted, fontSize: 11 }}>{c ? `${c.list.length} txns · −${formatINR(c.d)}` : `${txns.length} txns`}</Text>
                 </View>
-                <View style={{ gap: 4 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-                    <Text style={{ color: on ? 'rgba(255,255,255,0.7)' : colors.textMuted, fontSize: 10.5, letterSpacing: 0.4 }}>DEBIT</Text>
-                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ flexShrink: 1, color: on ? '#fff' : colors.expense, fontWeight: '800', fontSize: 14.5 }}>{formatINR(c ? c.d : sum(txns).d)}</Text>
-                  </View>
-                  <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-                    <Text style={{ color: on ? 'rgba(255,255,255,0.7)' : colors.textMuted, fontSize: 10.5, letterSpacing: 0.4 }}>CREDIT</Text>
-                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ flexShrink: 1, color: on ? '#fff' : colors.income, fontWeight: '800', fontSize: 14.5 }}>{formatINR(c ? c.c : sum(txns).c)}</Text>
-                  </View>
-                </View>
-                <Text style={{ color: on ? 'rgba(255,255,255,0.8)' : colors.textMuted, fontSize: 11.5, fontWeight: '600' }}>{c ? c.list.length : txns.length} transactions</Text>
               </Tap>
             </Animated.View>
           );
@@ -163,7 +150,7 @@ export function TransactionsScreen() {
   );
 
   const header = (
-    <View style={{ gap: space.md, paddingTop: insets.top + space.md, paddingBottom: space.sm, backgroundColor: colors.bg }}>
+    <View style={{ gap: space.sm, paddingTop: insets.top + space.sm, paddingBottom: space.sm, backgroundColor: colors.bg }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Text style={{ color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.8 }}>Transactions</Text>
         <Tap onPress={exportPdf} disabled={exporting} label="Download these transactions as PDF"
@@ -201,7 +188,7 @@ export function TransactionsScreen() {
             }} />
         )}
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.card, borderRadius: radius.md, paddingHorizontal: 14, height: 48 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.card, borderRadius: radius.md, paddingHorizontal: 14, height: 42 }}>
         <Ionicons name="search" size={18} color={colors.textMuted} />
         <TextInput value={q} onChangeText={setQ} placeholder="Search merchant, bank or reference" placeholderTextColor={colors.textMuted}
           accessibilityLabel="Search transactions" style={{ flex: 1, color: colors.text, fontSize: 15 }} autoCorrect={false} />
@@ -218,11 +205,11 @@ export function TransactionsScreen() {
           );
         })}
       </View>
-      <View style={{ flexDirection: 'row', backgroundColor: colors.card, borderRadius: 18, padding: 14 }}>
+      <View style={{ flexDirection: 'row', backgroundColor: colors.card, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 12 }}>
         {[['Transactions', String(sections.rows.length), colors.text, 0.7], ['Debit', formatINR(tot.d), colors.expense, 1.2], ['Credit', formatINR(tot.c), colors.income, 1.2]].map(([k, v, col, flex]) => (
           <View key={String(k)} style={{ flex: flex as number, paddingRight: 6 }}>
             <Text numberOfLines={1} style={{ color: colors.textMuted, fontSize: 11.5 }}>{k}</Text>
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65} style={{ color: col as string, fontSize: 17, fontWeight: '800', marginTop: 2 }}>{v}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65} style={{ color: col as string, fontSize: 15, fontWeight: '800', marginTop: 0 }}>{v}</Text>
           </View>
         ))}
       </View>
@@ -231,12 +218,13 @@ export function TransactionsScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      {/* Pinned: title, banks, dates, search, filters and totals stay on screen; only the transactions scroll. Wide rows scroll sideways. */}
+      <View style={{ paddingHorizontal: space.lg, borderBottomWidth: 1, borderBottomColor: colors.border }}>{header}</View>
       <SectionList
         sections={sections.data}
         keyExtractor={(t) => t.id}
         stickySectionHeadersEnabled
         contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: 130 }}
-        ListHeaderComponent={header}
         ListEmptyComponent={ready ? (
           <Card style={{ alignItems: 'center', marginTop: space.lg }}>
             <Text style={{ color: colors.text, fontWeight: '700' }}>{!allTxns.length ? 'No transactions yet' : range === 'today' && !q && filter === 'all' && !selected ? 'No transactions today yet' : 'Nothing matches'}</Text>

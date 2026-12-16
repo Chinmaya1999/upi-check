@@ -1,10 +1,11 @@
 import { Avatar } from '../components/Avatar';
 import React, { useCallback, useState } from 'react';
-import { RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Dimensions, FlatList, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
-import { contrastOn, formatINR, type Dashboard } from '@upi/core';
+import { addDays, contrastOn, formatINR, summarizeDay, type Dashboard } from '@upi/core';
 import { useTheme, space } from '../theme';
 import { useStore } from '../data/store';
 import { Button, Card, Eyebrow, Skeleton, Tap, TxnShell } from '../components/ui';
@@ -26,7 +27,8 @@ const greeting = () => {
 const capitalize = (s: string) => s.trim().replace(/(^|\s)(\S)/g, (_, sp, c) => sp + c.toUpperCase());
 
 export function HomeScreen({ profile, onAdd, onSeeAll }: { profile: Profile; onAdd: () => void; onSeeAll: () => void }) {
-  const { colors, motion, festival } = useTheme();
+  const { colors, motion, festival, design } = useTheme();
+  const [day, setDay] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion() || motion.enterMs === 0;
   const { ready, txns, dashboard: d, refresh, error, server } = useStore();
@@ -37,12 +39,9 @@ export function HomeScreen({ profile, onAdd, onSeeAll }: { profile: Profile; onA
   const enter = (i: number) => (reduce ? undefined : FadeInDown.delay(120 + i * motion.staggerMs).duration(motion.enterMs));
 
   return (
-    <View style={{ flex: 1 }}>
-    <ScrollView
-      style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: insets.top + space.md, paddingBottom: 120, paddingHorizontal: space.lg, gap: space.lg }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} colors={[colors.brand]} progressBackgroundColor={colors.card} />}
-    >
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    {/* Pinned header: stays put; only the body below scrolls. Wide strips inside it scroll sideways. */}
+    <View style={{ paddingTop: insets.top + space.md, paddingHorizontal: space.lg, paddingBottom: space.sm, gap: space.md, backgroundColor: colors.bg }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View>
           <Text style={{ color: colors.textMuted, fontSize: 14 }}>{greeting()}</Text>
@@ -56,6 +55,15 @@ export function HomeScreen({ profile, onAdd, onSeeAll }: { profile: Profile; onA
         </View>
       </View>
 
+      {ready && !error && txns.length > 0 && design.home === 'deck' ? <DeckStrip d={d} /> : null}
+      {ready && !error && txns.length > 0 && design.home === 'timeline' ? <WeekStrip d={d} day={day} onDay={setDay} /> : null}
+    </View>
+
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.bg }}
+      contentContainerStyle={{ paddingTop: space.sm, paddingBottom: 120, paddingHorizontal: space.lg, gap: space.lg }}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} colors={[colors.brand]} progressBackgroundColor={colors.card} />}
+    >
       {festival ? <FestivalBanner festival={festival} /> : null}
 
       {server.state === 'error' && server.offline ? (
@@ -80,7 +88,7 @@ export function HomeScreen({ profile, onAdd, onSeeAll }: { profile: Profile; onA
           <Button title="Add a transaction" variant="ghost" onPress={onAdd} />
         </View>
       ) : (
-        <HomeBody d={d} onSeeAll={onSeeAll} enter={enter} />
+        <HomeBody d={d} onSeeAll={onSeeAll} enter={enter} day={day} />
       )}
     </ScrollView>
     {festival ? <FestivalOverlay festival={festival} /> : null}
@@ -95,8 +103,9 @@ function A({ i, enter, children }: { i: number; enter: EnterFn; children: React.
 }
 
 /** The Home screen below the greeting. Its *structure* depends on the active design (classic, bento, minimal, compact, focus). */
-function HomeBody({ d, onSeeAll, enter }: { d: Dashboard; onSeeAll: () => void; enter: EnterFn }) {
+function HomeBody({ d, onSeeAll, enter, day }: { d: Dashboard; onSeeAll: () => void; enter: EnterFn; day: string | null }) {
   const { colors, design } = useTheme();
+  const { txns } = useStore();
   const net = d.today.netPaise;
   const netText = `${net < 0 ? '−' : '+'}${formatINR(Math.abs(net))}`;
   const netColor = net < 0 ? colors.expense : colors.income;
@@ -319,6 +328,54 @@ function HomeBody({ d, onSeeAll, enter }: { d: Dashboard; onSeeAll: () => void; 
     );
   }
 
+  // ── Deck: the swipeable number cards live in the pinned header; the body is insights, a chart and the list.
+  if (design.home === 'deck') {
+    return (
+      <>
+        <A enter={enter} i={0}><BudgetStrip /></A>
+        <A enter={enter} i={0}><Insights /></A>
+        <A enter={enter} i={1}>{chartCard}</A>
+        <A enter={enter} i={2}>{recent}</A>
+      </>
+    );
+  }
+
+  // ── Timeline: the pinned week strip picks a day; the day is a vertical timeline with a rail and dots.
+  if (design.home === 'timeline') {
+    const key = day ?? d.today.dayKey;
+    const list = txns.filter((t) => t.dayKey === key && t.status !== 'failed').sort((a, b) => (a.occurredAt < b.occurredAt ? 1 : -1));
+    const sum = list.reduce((a, t) => (t.direction === 'debit' ? { ...a, d: a.d + t.amountPaise } : { ...a, c: a.c + t.amountPaise }), { d: 0, c: 0 });
+    return (
+      <>
+        <A enter={enter} i={0}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+            <View>
+              <Text style={{ color: colors.textMuted, fontSize: 12, letterSpacing: 1, fontWeight: '700' }}>{day && day !== d.today.dayKey ? new Date(`${key}T12:00:00Z`).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' }).toUpperCase() : 'TODAY'}</Text>
+              <Text {...fit} style={{ color: colors.text, fontSize: 34, fontWeight: '800', letterSpacing: -1 }}>{formatINR(sum.d)}</Text>
+            </View>
+            <Text style={{ color: colors.income, fontWeight: '800', fontSize: 15 }}>+{formatINR(sum.c)}</Text>
+          </View>
+        </A>
+        <A enter={enter} i={1}><BudgetStrip /></A>
+        <A enter={enter} i={1}><Insights /></A>
+        <View>
+          {list.length === 0 ? <Text style={{ color: colors.textMuted, paddingVertical: space.lg }}>No transactions on this day.</Text> : null}
+          {list.map((t, i) => (
+            <View key={t.id} style={{ flexDirection: 'row' }}>
+              <View style={{ width: 22, alignItems: 'center' }}>
+                <View style={{ width: 2, flex: 1, backgroundColor: i === 0 ? 'transparent' : colors.border }} />
+                <View style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: t.direction === 'debit' ? colors.expense : colors.income, borderWidth: 2, borderColor: colors.bg }} />
+                <View style={{ width: 2, flex: 1, backgroundColor: i === list.length - 1 ? 'transparent' : colors.border }} />
+              </View>
+              <View style={{ flex: 1 }}><TransactionRow t={t} index={i} /></View>
+            </View>
+          ))}
+        </View>
+        <Tap onPress={onSeeAll} label="See all transactions"><Text style={{ color: colors.brand, fontWeight: '700', textAlign: 'center' }}>See all transactions</Text></Tap>
+      </>
+    );
+  }
+
   // ── Classic (and the default for any unknown value): banner, two small cards, month card, chart, list.
   return (
     <>
@@ -331,5 +388,60 @@ function HomeBody({ d, onSeeAll, enter }: { d: Dashboard; onSeeAll: () => void; 
       <A enter={enter} i={3}>{liveCard}</A>
       {recent}
     </>
+  );
+}
+
+/** Deck: big number cards that swipe sideways (pinned under the greeting). */
+function DeckStrip({ d }: { d: Dashboard }) {
+  const { colors, design } = useTheme();
+  const w = Math.min(300, Dimensions.get('window').width * 0.74);
+  const net = d.today.netPaise;
+  const cards: { k: string; v: string; sub: string; bg?: boolean; color: string }[] = [
+    { k: 'SPENT TODAY', v: formatINR(d.today.expensePaise), sub: d.changeVsYesterdayPct === null ? 'No spending yesterday' : `${Math.abs(d.changeVsYesterdayPct)}% ${d.changeVsYesterdayPct > 0 ? 'more' : 'less'} than yesterday`, bg: true, color: '#fff' },
+    { k: 'THIS MONTH', v: formatINR(d.month.expensePaise), sub: `${formatINR(d.month.incomePaise)} received`, color: colors.expense },
+    { k: 'NET TODAY', v: `${net < 0 ? '−' : '+'}${formatINR(Math.abs(net))}`, sub: `Income ${formatINR(d.today.incomePaise)}`, color: net < 0 ? colors.expense : colors.income },
+    ...(d.budget ? [{ k: 'BUDGET LEFT', v: formatINR(Math.max(0, d.budget.remainingPaise)), sub: `${d.budget.usedPct}% used · ${d.budget.daysLeft} days left`, color: colors.text }] : []),
+  ];
+  return (
+    <View style={{ marginHorizontal: -space.lg }}>
+      <FlatList horizontal data={cards} keyExtractor={(c) => c.k} showsHorizontalScrollIndicator={false} snapToInterval={w + 12} decelerationRate="fast"
+        contentContainerStyle={{ paddingHorizontal: space.lg, gap: 12 }}
+        renderItem={({ item }) => (
+          <View style={{ width: w, height: 118, borderRadius: design.shape.card, overflow: 'hidden', padding: 16, justifyContent: 'space-between', backgroundColor: item.bg ? undefined : colors.card, borderWidth: item.bg ? 0 : 1, borderColor: colors.border }}>
+            {item.bg ? <LinearGradient colors={design.hero.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} /> : null}
+            <Text style={{ color: item.bg ? 'rgba(255,255,255,0.8)' : colors.textMuted, fontSize: 11.5, fontWeight: '800', letterSpacing: 1.2 }}>{item.k}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: item.color, fontSize: 32, fontWeight: '800', letterSpacing: -0.8 }}>{item.v}</Text>
+            <Text numberOfLines={1} style={{ color: item.bg ? 'rgba(255,255,255,0.85)' : colors.textMuted, fontSize: 12 }}>{item.sub}</Text>
+          </View>
+        )} />
+    </View>
+  );
+}
+
+/** Timeline: the last 14 days as a sideways strip; tap one to see that day. */
+function WeekStrip({ d, day, onDay }: { d: Dashboard; day: string | null; onDay: (k: string | null) => void }) {
+  const { colors, design } = useTheme();
+  const { txns } = useStore();
+  const days = React.useMemo(() => Array.from({ length: 30 }, (_, i) => { const k = addDays(d.today.dayKey, -i); return { k, s: summarizeDay(txns, k) }; }), [d.today.dayKey, txns]);
+  const max = Math.max(1, ...days.map((x) => x.s.grossExpensePaise));
+  const sel = day ?? d.today.dayKey;
+  return (
+    <View style={{ marginHorizontal: -space.lg }}>
+      <FlatList horizontal data={days} keyExtractor={(x) => x.k} showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.lg, gap: 8 }}
+        renderItem={({ item }) => {
+          const on = item.k === sel;
+          const dt = new Date(`${item.k}T12:00:00Z`);
+          return (
+            <Tap onPress={() => onDay(item.k === d.today.dayKey ? null : item.k)} label={`Show ${item.k}`}
+              style={{ width: 56, paddingVertical: 10, borderRadius: design.shape.control + 4, alignItems: 'center', gap: 4, backgroundColor: on ? colors.brand : colors.card, borderWidth: on ? 0 : 1, borderColor: colors.border }}>
+              <Text style={{ color: on ? colors.onBrand : colors.textMuted, fontSize: 10.5, fontWeight: '700' }}>{dt.toLocaleDateString('en-IN', { weekday: 'short', timeZone: 'UTC' }).toUpperCase()}</Text>
+              <Text style={{ color: on ? colors.onBrand : colors.text, fontSize: 19, fontWeight: '800' }}>{dt.getUTCDate()}</Text>
+              <View style={{ width: 6, height: 24, borderRadius: 3, backgroundColor: on ? 'rgba(255,255,255,0.25)' : colors.cardAlt, justifyContent: 'flex-end', overflow: 'hidden' }}>
+                <View style={{ height: `${Math.round((item.s.grossExpensePaise / max) * 100)}%`, backgroundColor: on ? colors.onBrand : colors.expense }} />
+              </View>
+            </Tap>
+          );
+        }} />
+    </View>
   );
 }

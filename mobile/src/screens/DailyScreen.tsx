@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { FlatList, Text, View } from 'react-native';
+import { FlatList, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatINR, summarizeDay, summarizeDayByApp, type PaymentApp, PAYMENT_APP_NAMES } from '@upi/core';
 import { useTheme, space } from '../theme';
@@ -27,40 +27,34 @@ export function DailyScreen({ onHistory }: { onHistory?: () => void }) {
     return keys.map((k) => ({ key: k, sum: summarizeDay(txns, k), apps: summarizeDayByApp(txns, k) }));
   }, [txns]);
 
+  const chip = (icon: string, text: string, on: () => void) => (
+    <Tap onPress={on} label={text} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, height: 42, borderRadius: 21, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
+      <Ionicons name={icon as never} size={18} color={colors.brand} />
+      <Text style={{ color: colors.text, fontWeight: '700', fontSize: 13.5 }}>{text}</Text>
+    </Tap>
+  );
   return (
-    <>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    {/* Pinned header: title + quick links. The links scroll sideways; the body below scrolls up and down. */}
+    <View style={{ paddingTop: insets.top + space.md, gap: space.sm, paddingBottom: space.sm, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+      <Text style={{ color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.8, paddingHorizontal: space.lg }}>Reports</Text>
+      {txns.length ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.lg, gap: 8 }}>
+          {chip('pie-chart', 'EMI · SIP · Salary · Categories', () => setCats(true))}
+          {onHistory ? chip('calendar', 'Full history', onHistory) : null}
+        </ScrollView>
+      ) : null}
+    </View>
     <FlatList
       style={{ flex: 1, backgroundColor: colors.bg }}
       data={days}
       keyExtractor={(d) => d.key}
-      contentContainerStyle={{ paddingTop: insets.top + space.md, paddingBottom: 120, paddingHorizontal: space.lg, gap: space.md }}
+      contentContainerStyle={{ paddingTop: space.md, paddingBottom: 120, paddingHorizontal: space.lg, gap: space.md }}
       ListHeaderComponent={txns.length ? (
         <View style={{ gap: space.md }}>
           <AnalyticsHeader />
-          <Tap onPress={() => setCats(true)} label="Open spending by category">
-            <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <Ionicons name="pie-chart" size={24} color={colors.brand} />
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: colors.text, fontWeight: '800', fontSize: 15 }}>EMI, SIP, salary & categories</Text>
-                <Text style={{ color: colors.textMuted, fontSize: 12.5 }}>How much, which date, matched to the bank SMS · pick any date range</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-            </Card>
-          </Tap>
-          {onHistory ? (
-            <Tap onPress={onHistory} label="Open full history">
-              <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <Ionicons name="calendar" size={24} color={colors.brand} />
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: colors.text, fontWeight: '800', fontSize: 15 }}>Full history</Text>
-                  <Text style={{ color: colors.textMuted, fontSize: 12.5 }}>Every month and day: debit, credit and each transaction</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-              </Card>
-            </Tap>
-          ) : null}
         </View>
-      ) : <View style={{ gap: space.md }}><Text style={{ color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.8 }}>Reports</Text><SyncCard /></View>}
+      ) : <SyncCard />}
       renderItem={({ item: d }) => (
         <Card style={{ gap: 10 }}>
           <Tap onPress={() => setOpen(open === d.key ? null : d.key)} label={`Day ${dayLabel(d.key)}`}>
@@ -91,6 +85,6 @@ export function DailyScreen({ onHistory }: { onHistory?: () => void }) {
       )}
     />
     <CategoriesScreen visible={cats} onClose={() => setCats(false)} />
-    </>
+    </View>
   );
 }
