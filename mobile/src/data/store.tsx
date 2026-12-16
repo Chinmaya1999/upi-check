@@ -244,7 +244,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if ((await db.getMeta('cat2')) !== '1') {
           const all = await db.loadAll();
           const diff = all
-            .filter((t) => t.sources.includes('sms') && !t.sources.includes('manual'))
+            .filter((t) => t.sources.includes('sms') && !t.sources.includes('manual') && t.kind !== 'refund' && t.kind !== 'reversal')
             .map((t) => ({ t, c: categorize(t.merchant, t.narration, t.direction) }))
             .filter(({ t, c }) => c.categoryId !== t.categoryId || c.needsReview !== t.needsReview)
             .map(({ t, c }) => ({ ...t, categoryId: c.categoryId, needsReview: c.needsReview }));
