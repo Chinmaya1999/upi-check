@@ -47,7 +47,7 @@ export function DailyScreen({ onHistory }: { onHistory?: () => void }) {
             </Tap>
           ) : null}
         </View>
-      ) : <View style={{ gap: space.md }}><Text style={{ color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.8 }}>Analytics</Text><SyncCard /></View>}
+      ) : <View style={{ gap: space.md }}><Text style={{ color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.8 }}>Reports</Text><SyncCard /></View>}
       renderItem={({ item: d }) => (
         <Card style={{ gap: 10 }}>
           <Tap onPress={() => setOpen(open === d.key ? null : d.key)} label={`Day ${dayLabel(d.key)}`}>

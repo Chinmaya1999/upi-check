@@ -76,3 +76,17 @@ describe('merchant label for alerts without a payee', () => {
     expect(extractMerchant('Acct XX123 credited with Rs 1,000.00 on 04-Nov-26 from PRIYA. UPI:412345678908', 'credit')).toBe('Priya');
   });
 });
+
+import { categorize } from '../src';
+describe('categories for unlisted payees', () => {
+  it('UPI payment to a person is a transfer, not "needs review"', () => {
+    expect(categorize('Rahul Kumar', 'UPI/412345678901/Rahul Kumar/rahul@ybl', 'debit')).toEqual({ categoryId: 'transfer', needsReview: false });
+  });
+  it('UPI payment to a shop-like name still needs review', () => {
+    expect(categorize('Sri Lakshmi Stores', 'UPI/412345678901/Sri Lakshmi Stores/x@ybl', 'debit').needsReview).toBe(true);
+  });
+  it('unmatched credit is income; payee-less debit still needs review', () => {
+    expect(categorize('Money received', 'Rs. 500 credited', 'credit').categoryId).toBe('income');
+    expect(categorize('Bank debit', 'Rs. 40 debited from a/c', 'debit').needsReview).toBe(true);
+  });
+});

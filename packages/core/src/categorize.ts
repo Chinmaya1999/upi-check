@@ -28,6 +28,13 @@ const RULES: [RegExp, string][] = [
   [/salary|payroll|interest credit|dividend|stipend/i, 'income'],
 ];
 
+const BUSINESS_WORDS = /\b(store|stores|mart|enterprise|enterprises|traders|trading|pvt|ltd|llp|services|service|shop|medical|medicals|hotel|restaurant|cafe|bakery|sweets|foods|food|agency|general|fuel|petrol|pump|mobile|mobiles|electronics|electricals|hardware|garage|clinic|hospital|school|college|travels|tours|studio|salon|parlour|gym|wholesale|supermarket|kirana|dairy|bazaar|bazar|market|centre|center|corporation|company|co|industries|solutions|technologies|systems|digital|online|pay|payments|bank|recharge)\b/i;
+/** One to three alphabetic words and nothing that sounds like a business. */
+function looksLikePerson(name: string): boolean {
+  const n = name.trim();
+  return /^[A-Za-z][A-Za-z.' ]{1,30}$/.test(n) && n.split(/\s+/).length <= 3 && !BUSINESS_WORDS.test(n);
+}
+
 export function categorize(merchant: string, narration: string, direction: 'debit' | 'credit'): { categoryId: string; needsReview: boolean } {
   const hay = `${merchant} ${narration}`;
   for (const [re, id] of RULES) {
@@ -37,6 +44,10 @@ export function categorize(merchant: string, narration: string, direction: 'debi
       return { categoryId: id, needsReview: false };
     }
   }
+  // Money received from someone with no other signal is income (refunds are handled separately by the engine).
+  if (direction === 'credit') return { categoryId: 'income', needsReview: false };
+  // A UPI payment to what looks like a person ("Rahul Kumar", no shop words, no digits) is a transfer, not a purchase.
+  if (/^UPI[/-]/i.test(narration) && looksLikePerson(merchant)) return { categoryId: 'transfer', needsReview: false };
   // Unknown merchants are flagged for review, never guessed.
   return { categoryId: 'uncategorized', needsReview: true };
 }

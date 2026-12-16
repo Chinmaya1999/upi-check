@@ -49,11 +49,11 @@ function ShimmerCta({ onPress }: { onPress: () => void }) {
   return (
     <Pressable onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); onPress(); }} accessibilityRole="button" accessibilityLabel="Get started"
       style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-      <LinearGradient colors={['#3DDBA9', '#12B886', '#0FA3A0']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-        style={{ height: 62, borderRadius: 20, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 10, overflow: 'hidden', shadowColor: '#12B886', shadowOpacity: 0.55, shadowRadius: 22, shadowOffset: { width: 0, height: 8 }, elevation: 12 }}>
+      <LinearGradient colors={['#B58AFF', '#873BFF', '#6A22E0']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+        style={{ height: 62, borderRadius: 20, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 10, overflow: 'hidden', shadowColor: '#873BFF', shadowOpacity: 0.55, shadowRadius: 22, shadowOffset: { width: 0, height: 8 }, elevation: 12 }}>
         <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, bottom: 0, width: 70, backgroundColor: 'rgba(255,255,255,0.35)' }, sweep]} />
-        <Text style={{ color: '#04130E', fontSize: 18, fontWeight: '800' }}>Get started</Text>
-        <Ionicons name="arrow-forward" size={21} color="#04130E" />
+        <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '800' }}>Get started</Text>
+        <Ionicons name="arrow-forward" size={21} color="#FFFFFF" />
       </LinearGradient>
     </Pressable>
   );
@@ -70,11 +70,11 @@ export function LandingScreen({ onStart }: { onStart: () => void }) {
   const enter = (d: number) => (reduce ? undefined : FadeInDown.delay(d).duration(600).springify().damping(16));
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#070B16' }}>
-      <LinearGradient colors={['#070B16', '#0B1630', '#071E2B']} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
-      <Orb size={360} color="rgba(61,219,169,0.16)" style={{ left: -150, top: 380 }} dx={60} dy={-40} ms={4800} reduce={reduce} />
-      <Orb size={320} color="rgba(132,94,247,0.2)" style={{ right: -130, top: -60 }} dx={-40} dy={60} ms={5600} reduce={reduce} />
-      <Orb size={180} color="rgba(116,192,252,0.14)" style={{ right: 10, top: 520 }} dx={-24} dy={-30} ms={3800} reduce={reduce} />
+    <View style={{ flex: 1, backgroundColor: '#080817' }}>
+      <LinearGradient colors={['#080817', '#140B3A', '#1E0F55']} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+      <Orb size={360} color="rgba(33,214,154,0.12)" style={{ left: -150, top: 380 }} dx={60} dy={-40} ms={4800} reduce={reduce} />
+      <Orb size={320} color="rgba(135,59,255,0.32)" style={{ right: -130, top: -60 }} dx={-40} dy={60} ms={5600} reduce={reduce} />
+      <Orb size={180} color="rgba(181,138,255,0.18)" style={{ right: 10, top: 520 }} dx={-24} dy={-30} ms={3800} reduce={reduce} />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: insets.top + 22, paddingBottom: 170 }}>
         <Animated.View entering={enter(0)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 24 }}>
@@ -87,7 +87,7 @@ export function LandingScreen({ onStart }: { onStart: () => void }) {
             {['Know', 'where'].map((w, i) => <Word key={w} w={w} i={i} reduce={reduce} />)}
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-            <Word w="every" i={2} reduce={reduce} /><Word w="rupee" i={3} color="#3DDBA9" reduce={reduce} /><Word w="goes." i={4} reduce={reduce} />
+            <Word w="every" i={2} reduce={reduce} /><Word w="rupee" i={3} color="#B58AFF" reduce={reduce} /><Word w="goes." i={4} reduce={reduce} />
           </View>
           <Animated.Text entering={enter(900)} style={{ color: 'rgba(255,255,255,0.7)', fontSize: 17, lineHeight: 26, marginTop: 14 }}>
             Your bank SMS, turned into a calm, private money dashboard. Every bank. Every debit. Every credit.
@@ -109,7 +109,7 @@ export function LandingScreen({ onStart }: { onStart: () => void }) {
                     <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>{r.who}</Text>
                     <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 12 }}>{r.time} · {r.bank.name.replace(/ (Payments )?Bank$/, '')}</Text>
                   </View>
-                  <Text style={{ color: r.debit ? '#FF8787' : '#3DDBA9', fontWeight: '800', fontSize: 16 }}>{r.amt}</Text>
+                  <Text style={{ color: r.debit ? '#FF647C' : '#21D69A', fontWeight: '800', fontSize: 16 }}>{r.amt}</Text>
                 </Animated.View>
               ))}
             </View>
@@ -140,7 +140,7 @@ export function LandingScreen({ onStart }: { onStart: () => void }) {
         </Animated.View>
       </ScrollView>
 
-      <LinearGradient colors={['rgba(7,11,22,0)', 'rgba(7,11,22,0.95)', '#070B16']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 40, paddingHorizontal: 22, paddingBottom: insets.bottom + 16 }}>
+      <LinearGradient colors={['rgba(8,8,23,0)', 'rgba(8,8,23,0.95)', '#080817']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 40, paddingHorizontal: 22, paddingBottom: insets.bottom + 16 }}>
         <Animated.View entering={enter(1500)}>
           <ShimmerCta onPress={onStart} />
           <Text style={{ color: 'rgba(255,255,255,0.5)', fontSize: 12.5, textAlign: 'center', marginTop: 12 }}>Your data stays on this device. No UPI PIN, ever.</Text>

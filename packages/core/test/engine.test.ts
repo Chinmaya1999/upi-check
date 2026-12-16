@@ -27,7 +27,7 @@ describe('normalisation', () => {
     expect(t).toMatchObject({ reference: '412345678901', merchant: 'Swiggy', categoryId: 'food', paymentApp: 'unknown', channel: 'upi' });
   });
   it('flags unknown merchants for review instead of guessing', () => {
-    const [t] = run([hdfc({ narration: 'UPI/412345678902/Ramesh Kumar/ramesh@oksbi' })]);
+    const [t] = run([hdfc({ narration: 'UPI/412345678902/Sri Ganesh Stores/ganesh@oksbi' })]);
     expect(t).toMatchObject({ categoryId: 'uncategorized', needsReview: true });
   });
   it('rejects bad input without throwing', () => {
