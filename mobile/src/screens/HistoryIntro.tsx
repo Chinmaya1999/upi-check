@@ -81,7 +81,7 @@ export function HistoryIntro({ onFinish }: { onFinish: (openHistory: boolean) =>
             <Ionicons name="analytics" size={44} color={colors.brand} />
             <Text style={big}>See all your spending, from day one</Text>
             <Text style={{ color: colors.textMuted, fontSize: 15, lineHeight: 22 }}>
-              Paisa reads the bank SMS already on your phone and shows every debit and credit, day by day, week by week and month by month.
+              PaisaDuniya reads the bank SMS already on your phone and shows every debit and credit, day by day, week by week and month by month.
             </Text>
             <Text style={{ color: colors.textMuted, fontSize: 13.5, lineHeight: 20 }}>
               • Only genuine bank debit / credit alerts are counted{'\n'}• OTPs, offers and spam are ignored{'\n'}• Your messages never leave this phone

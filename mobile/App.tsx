@@ -29,6 +29,7 @@ import { SMS_ENABLED } from './src/config';
 import { AppState } from 'react-native';
 
 const Tab = createBottomTabNavigator();
+const EmptyScreen = () => null;
 
 function Main({ profile, setProfile, signOut }: { profile: Profile; setProfile: (p: Profile) => void; signOut: () => void }) {
   const { colors, isDark } = useTheme();
@@ -65,9 +66,10 @@ function Main({ profile, setProfile, signOut }: { profile: Profile; setProfile: 
         <Tab.Navigator tabBar={(p) => <TabBar {...p} />} screenOptions={{ headerShown: false, animation: 'shift' }}>
           <Tab.Screen name="Home">{({ navigation }) => <HomeScreen profile={profile} onAdd={() => setAdding(true)} onSeeAll={() => navigation.navigate('Transactions')} />}</Tab.Screen>
           <Tab.Screen name="Transactions" component={TransactionsScreen} />
+          <Tab.Screen name="Add" component={EmptyScreen} listeners={{ tabPress: (e) => { e.preventDefault(); setAdding(true); } }} />
           <Tab.Screen name="Analytics">{() => <DailyScreen onHistory={() => setHistory(true)} />}</Tab.Screen>
+          <Tab.Screen name="Profile">{({ navigation }) => <ProfileScreen profile={profile} onProfile={setProfile} onSignOut={signOut} onBudgets={() => navigation.navigate('Budgets')} />}</Tab.Screen>
           <Tab.Screen name="Budgets" component={BudgetsScreen} />
-          <Tab.Screen name="Profile">{() => <ProfileScreen profile={profile} onProfile={setProfile} onSignOut={signOut} />}</Tab.Screen>
         </Tab.Navigator>
       </NavigationContainer>
       <AddTransactionModal visible={adding} onClose={() => setAdding(false)} />
@@ -82,7 +84,7 @@ function Locked({ onUnlock }: { onUnlock: () => void }) {
   useEffect(() => { attempt(); }, [attempt]);
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 16 }}>
-      <Text style={{ color: colors.text, fontSize: 22, fontWeight: '800' }}>Paisa is locked</Text>
+      <Text style={{ color: colors.text, fontSize: 22, fontWeight: '800' }}>PaisaDuniya is locked</Text>
       <View style={{ width: '100%' }}><Button title="Unlock" onPress={attempt} /></View>
     </View>
   );

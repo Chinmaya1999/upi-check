@@ -22,7 +22,7 @@ async function call<T>(method: string, path: string, body?: unknown, auth = true
     try {
       res = await fetch(`${API_URL}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: ctl.signal });
     } catch {
-      throw new ApiError("Can't reach the Paisa server. Check your internet connection and try again.", 0);
+      throw new ApiError("Can't reach the PaisaDuniya server. Check your internet connection and try again.", 0);
     }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new ApiError((data as { error?: string }).error ?? `Server error (${res.status})`, res.status);

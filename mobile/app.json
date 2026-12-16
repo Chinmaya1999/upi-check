@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "Paisa",
+    "name": "PaisaDuniya",
     "slug": "paisa-upi-tracker",
-    "version": "0.6.0",
+    "version": "0.7.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#070B16",
+    "backgroundColor": "#080817",
     "android": {
       "package": "in.paisa.tracker",
       "adaptiveIcon": {

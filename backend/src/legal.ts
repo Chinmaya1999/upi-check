@@ -2,12 +2,12 @@
 const CONTACT = process.env.SUPPORT_EMAIL || 'support@paisaduniya.in';
 const UPDATED = '6 November 2026';
 
-const page = (title: string, body: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} – Paisa</title>
+const page = (title: string, body: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} – PaisaDuniya</title>
 <style>:root{color-scheme:light dark}body{font:16px/1.6 system-ui,sans-serif;max-width:720px;margin:0 auto;padding:24px 16px 64px}h1{font-size:26px}h2{font-size:18px;margin-top:28px}small{opacity:.7}</style></head>
 <body><h1>${title}</h1><small>Last updated: ${UPDATED}</small>${body}</body></html>`;
 
 export const privacyHtml = () => page('Privacy Policy', `
-<p>Paisa (“the app”, package <code>in.paisa.tracker</code>) is a personal expense tracker. This policy explains what we collect and why.</p>
+<p>PaisaDuniya (“the app”, package <code>in.paisa.tracker</code>) is a personal expense tracker. This policy explains what we collect and why.</p>
 <h2>What we collect</h2>
 <ul>
 <li><b>Account details</b>: your name, email address (verified with a one-time code), optional mobile number, optional profile photo, and a salted password hash. We never store your password.</li>
@@ -26,9 +26,9 @@ export const privacyHtml = () => page('Privacy Policy', `
 <h2>Children</h2><p>The app is not directed to children under 13.</p>
 <h2>Contact</h2><p>Questions or requests: <a href="mailto:${CONTACT}">${CONTACT}</a>.</p>`);
 
-export const deleteHtml = () => page('Delete your Paisa account', `
+export const deleteHtml = () => page('Delete your PaisaDuniya account', `
 <p>You can delete your account and all associated data at any time.</p>
-<h2>In the app</h2><ol><li>Open Paisa → <b>Profile</b>.</li><li>Tap <b>Delete all my data</b> and confirm.</li></ol>
+<h2>In the app</h2><ol><li>Open PaisaDuniya → <b>Profile</b>.</li><li>Tap <b>Delete all my data</b> and confirm.</li></ol>
 <p>This permanently removes your account and every transaction from our servers and from your phone, immediately.</p>
 <h2>Can’t open the app?</h2>
 <p>Email <a href="mailto:${CONTACT}">${CONTACT}</a> from the address or number you registered with, subject “Delete my account”. We will delete your data within 7 days.</p>`);

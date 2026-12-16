@@ -6,7 +6,7 @@ services:
     environment:
       SMTP_USER: ${SMTP_USER:-}                    # Gmail sender for OTP emails (from ~/paisa/.env)
       SMTP_PASS: ${SMTP_PASS:-}                    # Gmail app password
-      MAIL_FROM_NAME: Paisa
+      MAIL_FROM_NAME: PaisaDuniya
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}          # from ~/paisa/.env (written by CI); empty = admin dashboard disabled
     read_only: true                                # container filesystem is immutable; only /data and /backups are writable
     tmpfs: ["/tmp"]

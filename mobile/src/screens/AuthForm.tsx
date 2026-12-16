@@ -126,7 +126,7 @@ export function AuthForm({ initial, onDone, onBack }: { initial: 'login' | 'regi
 
   const head: Record<Mode, [string, string]> = {
     login: ['Welcome back', 'Log in to restore your transactions on this phone.'],
-    register: ['Create your account', 'Your account backs up your transactions to the Paisa server so you can restore them on a new phone.'],
+    register: ['Create your account', 'Your account backs up your transactions to the PaisaDuniya server so you can restore them on a new phone.'],
     verify: ['Check your email', `We sent a 6-digit code to ${email.trim().toLowerCase()}. Enter it to finish creating your account.`],
     forgot: ['Forgot password?', 'Enter your account email and we’ll send a code to reset your password.'],
     reset: ['Reset password', `Enter the code we sent to ${email.trim().toLowerCase()} and choose a new password.`],

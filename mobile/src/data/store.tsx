@@ -105,7 +105,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const clearNotifs = useCallback(async () => { await db.setMeta('notifs', '[]'); await refresh(); }, [refresh]);
   const testAlert = useCallback(async () => {
     const ok = await ensureNotifyPermission();
-    if (ok) postNotification('Paisa alerts are on 🔔', 'You will hear this sound when a budget is crossed.', 9000, prefs.sound);
+    if (ok) postNotification('PaisaDuniya alerts are on 🔔', 'You will hear this sound when a budget is crossed.', 9000, prefs.sound);
     return ok;
   }, [prefs.sound]);
   const reset = useCallback(async () => { await db.clearAll(); await refresh(); }, [refresh]);

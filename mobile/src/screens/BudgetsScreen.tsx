@@ -98,7 +98,7 @@ export function BudgetsScreen() {
 
   const test = async () => {
     const ok = await testAlert();
-    if (!ok) Alert.alert('Notifications are off', 'Allow notifications for Paisa in Android settings to get budget alerts.');
+    if (!ok) Alert.alert('Notifications are off', 'Allow notifications for PaisaDuniya in Android settings to get budget alerts.');
   };
   const toggle = (icon: string, title: string, sub: string, key: 'alerts' | 'sound' | 'warnAt80') => (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 }}>

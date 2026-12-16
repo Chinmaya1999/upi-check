@@ -18,7 +18,7 @@ export async function biometricsAvailable(): Promise<boolean> {
   return (await LocalAuthentication.hasHardwareAsync()) && (await LocalAuthentication.isEnrolledAsync());
 }
 export async function unlock(): Promise<boolean> {
-  const r = await LocalAuthentication.authenticateAsync({ promptMessage: 'Unlock Paisa', cancelLabel: 'Cancel' });
+  const r = await LocalAuthentication.authenticateAsync({ promptMessage: 'Unlock PaisaDuniya', cancelLabel: 'Cancel' });
   return r.success;
 }
 

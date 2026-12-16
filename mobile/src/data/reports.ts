@@ -17,7 +17,7 @@ export function buildReport(txns: Transaction[], period: Period, now: Date): Rep
   return {
     period, from, to, rows, spent: sum.expensePaise, received: sum.incomePaise + sum.refundPaise, net: sum.netPaise, count: sum.count,
     title: `${PERIOD_LABEL[period]} report · ${from === to ? fmtDay(from) : `${fmtDay(from)} – ${fmtDay(to)}`}`,
-    fileBase: `Paisa-${period}-report-${to}`,
+    fileBase: `PaisaDuniya-${period}-report-${to}`,
     top: categoryBreakdown(txns, from, to).slice(0, 5).map((c) => ({ label: cat(c.categoryId), paise: c.paise })),
   };
 }
@@ -25,7 +25,7 @@ export function buildReport(txns: Transaction[], period: Period, now: Date): Rep
 /** Opens cleanly in Excel / Google Sheets. */
 export function toCsv(r: Report): string {
   const head = [
-    ['Paisa', r.title], ['Total spent (₹)', rs(r.spent)], ['Total received (₹)', rs(r.received)], ['Net (₹)', rs(r.net)], ['Transactions', r.count], [],
+    ['PaisaDuniya', r.title], ['Total spent (₹)', rs(r.spent)], ['Total received (₹)', rs(r.received)], ['Net (₹)', rs(r.net)], ['Transactions', r.count], [],
     ['Date', 'Time', 'Type', 'Amount (₹)', 'Merchant', 'Category', 'Paid via', 'Reference', 'Details'],
   ];
   const body = r.rows.map((t) => [

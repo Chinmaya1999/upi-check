@@ -8,7 +8,7 @@ export interface Surface {
 }
 export type MotionName = 'smooth' | 'bouncy' | 'snappy' | 'calm' | 'off';
 export type CardStyle = 'elevated' | 'outlined' | 'flat' | 'brutal';
-export type TabBarStyle = 'floating' | 'docked' | 'pill' | 'icons' | 'underline';
+export type TabBarStyle = 'floating' | 'docked' | 'pill' | 'icons' | 'underline' | 'center';
 /** How the Home screen is composed (not just coloured): the structure of the page itself. */
 export type HomeLayout = 'classic' | 'bento' | 'minimal' | 'compact' | 'focus';
 /** The big "You spent today" banner: gradient card, flat colour card, bare poster type, or a payment-card look. */
@@ -59,12 +59,22 @@ export interface Design extends Layout {
   cardStyle: CardStyle;
   tabBar: TabBarStyle;
   motion: MotionName;
+  /** Primary buttons are pill-shaped with a brand gradient (instead of a flat rounded rectangle). */
+  pillButtons?: boolean;
 }
 
 const status = { income: '#12B886', expense: '#F06565', warning: '#F59F00' };
 
 type BaseDesign = Omit<Design, keyof Layout> & Partial<Layout>;
 const BASE: BaseDesign[] = [
+  {
+    id: 'violet', name: 'PaisaDuniya Violet', tagline: 'Dark luxury: midnight navy, neon-violet gradients, glass cards, pill buttons and a glowing centre Add button.',
+    brand: '#873BFF', brandLight: '#6A22E0', income: '#21D69A', expense: '#FF647C', warning: '#F59F00',
+    dark: { bg: '#080817', card: '#17152B', cardAlt: '#211E3D', text: '#F4F2FF', textMuted: '#77748E', border: '#2D2A52', skeleton: '#211F3D', shadow: '#000000' },
+    light: { bg: '#F6F3FF', card: '#FFFFFF', cardAlt: '#EEE9FF', text: '#17142B', textMuted: '#6F6B8C', border: '#E3DDF8', skeleton: '#E6E0FA', shadow: '#3A1D8F' },
+    hero: { colors: ['#1A0B4A', '#5B21D6', '#873BFF'], orbs: ['rgba(181,138,255,0.32)', 'rgba(33,214,154,0.16)', 'rgba(135,59,255,0.38)'] },
+    shape: { card: 22, control: 16, tab: 30 }, cardStyle: 'outlined', tabBar: 'center', motion: 'smooth', pillButtons: true,
+  },
   {
     id: 'aurora', name: 'Aurora', tagline: 'The signature look: deep navy, glowing green, floating tab bar.',
     brand: '#12B886', ...status,
@@ -243,7 +253,7 @@ const STRUCTURAL: BaseDesign[] = [
 
 export const DESIGNS: Design[] = [...BASE, ...STRUCTURAL].map((d) => ({ ...LAYOUT_DEFAULT, ...d }));
 
-export const DEFAULT_DESIGN_ID = 'aurora';
+export const DEFAULT_DESIGN_ID = 'violet';
 export const designIds = () => DESIGNS.map((d) => d.id);
 
 /** What the API sends to phones: the chosen design with an optional admin override of its animation feel. */

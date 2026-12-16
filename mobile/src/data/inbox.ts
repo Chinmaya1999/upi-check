@@ -30,7 +30,7 @@ export async function requestSmsPermission(): Promise<boolean> {
   if (!SMS_ENABLED || Platform.OS !== 'android') return false;
   const r = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.READ_SMS, {
     title: 'Read bank SMS',
-    message: 'Paisa reads debit/credit alerts from your bank SMS on this device to build your daily spend. Messages never leave your phone and OTPs are ignored.',
+    message: 'PaisaDuniya reads debit/credit alerts from your bank SMS on this device to build your daily spend. Messages never leave your phone and OTPs are ignored.',
     buttonPositive: 'Allow',
     buttonNegative: 'Not now',
   });

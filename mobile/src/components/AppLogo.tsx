@@ -1,45 +1,49 @@
 import React from 'react';
 import Animated, { useAnimatedProps, type SharedValue } from 'react-native-reanimated';
-import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
+import Svg, { Defs, G, LinearGradient, Path, Polygon, Rect, Stop, Circle, Ellipse } from 'react-native-svg';
 
 const APath = Animated.createAnimatedComponent(Path);
-const ACircle = Animated.createAnimatedComponent(Circle);
+const APoly = Animated.createAnimatedComponent(Polygon);
 
-// Same geometry as scripts/gen-icon.py (1024 grid) so the splash logo and the launcher icon are one mark.
-const pt = (deg: number) => [512 + 300 * Math.cos((deg * Math.PI) / 180), 512 + 300 * Math.sin((deg * Math.PI) / 180)] as const;
-const [rx0, ry0] = pt(-15), [rx1, ry1] = pt(290), [sx, sy] = pt(-42);
-const RING = `M ${rx0} ${ry0} A 300 300 0 1 1 ${rx1} ${ry1}`;
-const BARS = ['M 392 392 H 632', 'M 392 462 H 632'];
-const BOWL = 'M 392 392 H 520 A 74 74 0 0 1 520 540 H 412';
-const LEG = 'M 452 540 L 618 676';
-const L = { ring: 1700, bar: 260, bowl: 420, leg: 240 };
+// Geometry on a 100-unit grid, identical to scripts/gen-icon.py so the splash mark and the launcher icon are one logo.
+const SKEW = 0.12;
+const ORBIT = { cx: 50, cy: 50, rx: 44, ry: 14, rot: -24, t0: 200, t1: -38 };
+const orbitPt = (t: number): [number, number] => {
+  const a = (t * Math.PI) / 180, x = ORBIT.rx * Math.cos(a), y = ORBIT.ry * Math.sin(a), r = (ORBIT.rot * Math.PI) / 180;
+  return [ORBIT.cx + x * Math.cos(r) - y * Math.sin(r), ORBIT.cy + x * Math.sin(r) + y * Math.cos(r)];
+};
+const PTS = Array.from({ length: 61 }, (_, i) => orbitPt(ORBIT.t0 + ((ORBIT.t1 - ORBIT.t0) * i) / 60));
+const ORBIT_PATH = 'M ' + PTS.map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join(' L ');
+const ORBIT_LEN = PTS.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - PTS[i - 1]![0], p[1] - PTS[i - 1]![1]) : 0), 0) + 2;
+const ang = (-50 * Math.PI) / 180, L = 17, [ax, ay] = [87, 17];
+const side = (s: number): string => `${(ax - Math.cos(ang) * L * 0.45 + Math.cos(ang + Math.PI / 2) * s * L * 0.55).toFixed(2)},${(ay - Math.sin(ang) * L * 0.45 + Math.sin(ang + Math.PI / 2) * s * L * 0.55).toFixed(2)}`;
+const ARROW = `${(ax + Math.cos(ang) * L * 0.55).toFixed(2)},${(ay + Math.sin(ang) * L * 0.55).toFixed(2)} ${side(1)} ${side(-1)}`;
 
 /**
- * The Paisa mark: gradient coin ring, ₹, spark. `draw` (0→1) strokes it on, `pop` (0→1) fires the spark.
- * Pass static 1s for a finished logo.
+ * The PaisaDuniya mark: a deep-teal P (Paisa) holding a globe (Duniya), a mint orbit for money in motion, and an orange arrow,
+ * on a white tile. `draw` (0→1) strokes the orbit on, `pop` (0→1) fades the arrow in. Pass static 1s for a finished logo.
  */
-export function AppLogo({ size, draw, pop }: { size: number; draw: SharedValue<number>; pop: SharedValue<number> }) {
-  const ring = useAnimatedProps(() => ({ strokeDashoffset: L.ring * (1 - Math.min(1, draw.value * 1.25)) }));
-  const bar0 = useAnimatedProps(() => ({ strokeDashoffset: L.bar * (1 - Math.max(0, Math.min(1, (draw.value - 0.35) * 3))) }));
-  const bar1 = useAnimatedProps(() => ({ strokeDashoffset: L.bar * (1 - Math.max(0, Math.min(1, (draw.value - 0.45) * 3))) }));
-  const bowl = useAnimatedProps(() => ({ strokeDashoffset: L.bowl * (1 - Math.max(0, Math.min(1, (draw.value - 0.5) * 2.6))) }));
-  const leg = useAnimatedProps(() => ({ strokeDashoffset: L.leg * (1 - Math.max(0, Math.min(1, (draw.value - 0.7) * 3.4))) }));
-  const spark = useAnimatedProps(() => ({ r: 30 * pop.value, opacity: pop.value }));
-  const halo = useAnimatedProps(() => ({ r: 62 * pop.value, opacity: 0.35 * pop.value }));
-  const g = { stroke: 'url(#glyph)', strokeWidth: 46, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
+export function AppLogo({ size, draw, pop, tile = true }: { size: number; draw: SharedValue<number>; pop: SharedValue<number>; tile?: boolean }) {
+  const orbit = useAnimatedProps(() => ({ strokeDashoffset: ORBIT_LEN * (1 - Math.min(1, draw.value * 1.1)) }));
+  const arrow = useAnimatedProps(() => ({ opacity: pop.value }));
   return (
-    <Svg width={size} height={size} viewBox="0 0 1024 1024">
+    <Svg width={size} height={size} viewBox={tile ? '-14 -14 128 128' : '0 0 100 100'}>
       <Defs>
-        <LinearGradient id="ring" x1="0.1" y1="0" x2="0.9" y2="1"><Stop offset="0" stopColor="#3DDBA9" /><Stop offset="0.5" stopColor="#74C0FC" /><Stop offset="1" stopColor="#845EF7" /></LinearGradient>
-        <LinearGradient id="glyph" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#FFFFFF" /><Stop offset="1" stopColor="#CFE4FF" /></LinearGradient>
+        <LinearGradient id="orb" x1="0" y1="0" x2="1" y2="0"><Stop offset="0" stopColor="#08B875" /><Stop offset="1" stopColor="#27DDA0" /></LinearGradient>
+        <LinearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#FFFFFF" /><Stop offset="1" stopColor="#E2F8EE" /></LinearGradient>
       </Defs>
-      <APath d={RING} stroke="url(#ring)" strokeWidth={36} strokeLinecap="round" fill="none" strokeDasharray={`${L.ring} ${L.ring}`} animatedProps={ring} />
-      <APath d={BARS[0]} {...g} strokeDasharray={`${L.bar} ${L.bar}`} animatedProps={bar0} />
-      <APath d={BARS[1]} {...g} strokeDasharray={`${L.bar} ${L.bar}`} animatedProps={bar1} />
-      <APath d={BOWL} {...g} strokeDasharray={`${L.bowl} ${L.bowl}`} animatedProps={bowl} />
-      <APath d={LEG} {...g} strokeDasharray={`${L.leg} ${L.leg}`} animatedProps={leg} />
-      <ACircle cx={sx} cy={sy} fill="#3DDBA9" animatedProps={halo} />
-      <ACircle cx={sx} cy={sy} fill="#FFFFFF" animatedProps={spark} />
+      {tile ? <Rect x={-14} y={-14} width={128} height={128} rx={30} fill="url(#tile)" /> : null}
+      <G transform={`translate(${-SKEW * 50} 0) skewX(${-(Math.atan(SKEW) * 180) / Math.PI})`} fill="#064E4A">
+        <Rect x={24} y={10} width={23} height={85} rx={5} />
+        <Rect x={24} y={10} width={60} height={58} rx={29} />
+      </G>
+      <G fill="none" stroke="#FFFFFF" strokeWidth={2.4} strokeLinecap="round">
+        <Circle cx={55} cy={39} r={17} />
+        <Ellipse cx={55} cy={39} rx={7.14} ry={17} />
+        <Path d="M 38 39 H 72 M 55 22 V 56 M 40.7 30.5 H 69.3 M 40.7 47.5 H 69.3" />
+      </G>
+      <APath d={ORBIT_PATH} fill="none" stroke="url(#orb)" strokeWidth={4.6} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={`${ORBIT_LEN} ${ORBIT_LEN}`} animatedProps={orbit} />
+      <APoly points={ARROW} fill="#FFA114" animatedProps={arrow} />
     </Svg>
   );
 }

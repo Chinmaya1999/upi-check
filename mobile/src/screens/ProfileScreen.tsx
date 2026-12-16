@@ -43,7 +43,7 @@ function Row({ icon, tint, title, sub, right, onPress, danger, first }: { icon: 
     return onPress ? <Tap onPress={onPress} label={title}>{inner}</Tap> : inner;
 }
 
-export function ProfileScreen({ profile, onProfile, onSignOut }: { profile: Profile; onProfile: (p: Profile) => void; onSignOut: () => void }) {
+export function ProfileScreen({ profile, onProfile, onSignOut, onBudgets }: { profile: Profile; onProfile: (p: Profile) => void; onSignOut: () => void; onBudgets?: () => void }) {
   const { colors, mode, setMode } = useTheme();
   const insets = useSafeAreaInsets();
   const { reset, txns, server, pushToServer } = useStore();
@@ -150,7 +150,8 @@ export function ProfileScreen({ profile, onProfile, onSignOut }: { profile: Prof
         <Row first icon="phone-portrait-outline" tint="#0EA5E9" title="Live data from this phone" sub="Bank SMS and payment-app access" onPress={() => setSources(!sources)} right={<Ionicons name={sources ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />} />
         {sources && <View style={{ padding: 12 }}><SyncCard /></View>}
         <Row icon="cloud-upload" tint="#14B8A6" title="Back up now" sub={backup} onPress={() => { pushToServer(); }} />
-        <Row icon="apps" tint="#64748B" title="Home-screen widgets" sub="Long-press your home screen → Widgets → Paisa" />
+        {onBudgets ? <Row icon="wallet" tint="#873BFF" title="Budgets & alerts" sub="Daily, weekly and monthly spending limits" onPress={onBudgets} /> : null}
+        <Row icon="apps" tint="#64748B" title="Home-screen widgets" sub="Long-press your home screen → Widgets → PaisaDuniya" />
       </Section>
 
       <Section title="Help">
@@ -164,7 +165,7 @@ export function ProfileScreen({ profile, onProfile, onSignOut }: { profile: Prof
         <Row icon="trash" danger title="Delete account & all data" sub="Permanent. Removes everything from this phone and the server" onPress={wipe} />
       </Section>
 
-      <Text style={{ color: colors.textMuted, fontSize: 12, textAlign: 'center' }}>Paisa 0.6 · Made in India 🇮🇳</Text>
+      <Text style={{ color: colors.textMuted, fontSize: 12, textAlign: 'center' }}>PaisaDuniya 0.7 · Made in India 🇮🇳</Text>
     </ScrollView>
   );
 }

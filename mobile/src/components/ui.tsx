@@ -4,6 +4,7 @@ import Animated, {
   useAnimatedStyle, useSharedValue, withRepeat, withSequence, withSpring, withTiming, useReducedMotion,
 } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
+import { LinearGradient } from 'expo-linear-gradient';
 import { radius, space, useTheme } from '../theme';
 
 export function Card({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
@@ -65,14 +66,18 @@ export function Tap({ children, onPress, style, label, disabled }: {
 export function Button({ title, onPress, variant = 'primary', disabled }: {
   title: string; onPress: () => void; variant?: 'primary' | 'ghost'; disabled?: boolean;
 }) {
-  const { colors } = useTheme();
+  const { colors, design } = useTheme();
   const primary = variant === 'primary';
+  const pill = !!design.pillButtons;
+  const label = <Text style={{ color: primary ? colors.onBrand : colors.text, fontSize: 16, fontWeight: '700', letterSpacing: 0.2 }}>{title}</Text>;
   return (
     <Tap onPress={onPress} label={title} disabled={disabled} style={{
-      height: 54, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center',
-      backgroundColor: primary ? colors.brand : 'transparent', borderWidth: primary ? 0 : 1, borderColor: colors.border,
+      height: 54, borderRadius: pill ? 999 : radius.md, alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
+      backgroundColor: primary && !pill ? colors.brand : 'transparent', borderWidth: primary ? 0 : 1, borderColor: colors.border,
+      ...(primary && pill ? { shadowColor: colors.brand, shadowOpacity: 0.45, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 8 } : null),
     }}>
-      <Text style={{ color: primary ? colors.onBrand : colors.text, fontSize: 16, fontWeight: '700', letterSpacing: 0.2 }}>{title}</Text>
+      {primary && pill ? <LinearGradient colors={['#6A22E0', colors.brand, '#B58AFF']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} /> : null}
+      {label}
     </Tap>
   );
 }

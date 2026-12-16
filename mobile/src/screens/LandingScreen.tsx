@@ -79,7 +79,7 @@ export function LandingScreen({ onStart }: { onStart: () => void }) {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: insets.top + 22, paddingBottom: 170 }}>
         <Animated.View entering={enter(0)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 24 }}>
           <AppLogo size={44} draw={one} pop={one} />
-          <Text style={{ color: '#fff', fontSize: 24, fontWeight: '800', letterSpacing: -0.6 }}>Paisa</Text>
+          <Text style={{ color: '#fff', fontSize: 24, fontWeight: '800', letterSpacing: -0.6 }}>PaisaDuniya</Text>
         </Animated.View>
 
         <View style={{ paddingHorizontal: 24, marginTop: 34 }}>

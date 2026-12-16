@@ -63,7 +63,7 @@ export function buildPdf(d: PdfDoc): string {
 
   // ── first page: brand bar, title, filters, totals ──
   rect(0, H - 8, W, 8, '#6C4CF5');
-  text(M, y - 18, 'Paisa', 20, true, '#6C4CF5');
+  text(M, y - 18, 'PaisaDuniya', 20, true, '#6C4CF5');
   text(W - M, y - 18, d.title, 12, true, '#141629', 'right');
   y -= 34;
   for (const line of d.subtitle) { text(M, y - 9, line, 9, false, '#6A6F8A'); y -= 13; }
@@ -121,6 +121,6 @@ export function buildPdf(d: PdfDoc): string {
   const xref = out.length;
   out += `xref\n0 ${objs.length}\n0000000000 65535 f \n`;
   for (let i = 1; i < objs.length; i++) out += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
-  out += `trailer\n<< /Size ${objs.length} /Root 1 0 R /Info << /Title (${esc(d.title)}) /Producer (Paisa) >> >>\nstartxref\n${xref}\n%%EOF\n`;
+  out += `trailer\n<< /Size ${objs.length} /Root 1 0 R /Info << /Title (${esc(d.title)}) /Producer (PaisaDuniya) >> >>\nstartxref\n${xref}\n%%EOF\n`;
   return out;
 }

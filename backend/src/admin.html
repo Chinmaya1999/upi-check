@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Paisa Admin</title>
+<title>PaisaDuniya Admin</title>
 <style>
   :root {
     --bg:#f4f5fb; --card:#ffffff; --ink:#141629; --muted:#6a6f8a; --line:#e6e8f2; --hover:#f0f1fa;
-    --brand:#6c4cf5; --brand2:#a855f7; --brand-ink:#ffffff; --brand-soft:#efeaff;
+    --brand:#873bff; --brand2:#b58aff; --brand-ink:#ffffff; --brand-soft:#efeaff;
     --ok:#067647; --ok-bg:#dcfae6; --warn:#b54708; --warn-bg:#fef0c7; --bad:#b42318; --bad-bg:#fee4e2; --info:#175cd3; --info-bg:#e0edff;
     --shadow:0 1px 2px rgba(20,22,41,.05), 0 6px 20px rgba(20,22,41,.06);
     --side:#0e1022; --side-ink:#c5c9e6; --side-muted:#7e83a8; --side-line:rgba(255,255,255,.07);
@@ -16,12 +16,12 @@
   }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
     --bg:#0b0d1a; --card:#141730; --ink:#eceefb; --muted:#9298b8; --line:#232748; --hover:#1b1f3d;
-    --brand:#8b73ff; --brand2:#c084fc; --brand-ink:#0b0d1a; --brand-soft:#241f4d;
+    --brand:#9b5cff; --brand2:#b58aff; --brand-ink:#0b0d1a; --brand-soft:#241f4d;
     --ok:#6ce9a6; --ok-bg:#073d28; --warn:#fec84b; --warn-bg:#47300a; --bad:#fda29b; --bad-bg:#4a1410; --info:#84b8ff; --info-bg:#10264d;
     --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35); --side:#080a17; color-scheme: dark; } }
   :root[data-theme="dark"] {
     --bg:#0b0d1a; --card:#141730; --ink:#eceefb; --muted:#9298b8; --line:#232748; --hover:#1b1f3d;
-    --brand:#8b73ff; --brand2:#c084fc; --brand-ink:#0b0d1a; --brand-soft:#241f4d;
+    --brand:#9b5cff; --brand2:#b58aff; --brand-ink:#0b0d1a; --brand-soft:#241f4d;
     --ok:#6ce9a6; --ok-bg:#073d28; --warn:#fec84b; --warn-bg:#47300a; --bad:#fda29b; --bad-bg:#4a1410; --info:#84b8ff; --info-bg:#10264d;
     --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35); --side:#080a17; color-scheme: dark;
   }
@@ -36,7 +36,7 @@
   .sidebar { background:var(--side); color:var(--side-ink); position:sticky; top:0; height:100vh; display:flex; flex-direction:column; padding:18px 14px; overflow-y:auto; z-index:40;
     background-image:radial-gradient(420px 260px at 0% 0%, rgba(108,76,245,.32), transparent 70%), radial-gradient(380px 240px at 100% 100%, rgba(168,85,247,.16), transparent 70%); }
   .brand { display:flex; align-items:center; gap:11px; padding:4px 8px 18px; }
-  .logo { width:38px; height:38px; border-radius:12px; background:linear-gradient(135deg,var(--brand),var(--brand2)); color:#fff; display:grid; place-items:center; font-weight:800; font-size:19px; box-shadow:0 6px 18px rgba(108,76,245,.5); }
+  .logo { width:38px; height:38px; border-radius:12px; background:#fff; color:#fff; display:grid; place-items:center; font-weight:800; font-size:19px; box-shadow:0 6px 18px rgba(108,76,245,.5); }
   .brand b { display:block; color:#fff; font-size:16px; letter-spacing:-.2px; } .brand small { color:var(--side-muted); font-size:11.5px; }
 
   /* festival previews */
@@ -149,7 +149,7 @@
   /* ───── login ───── */
   .loginwrap { min-height:100vh; display:grid; place-items:center; padding:20px; background:radial-gradient(700px 420px at 15% 10%, rgba(108,76,245,.35), transparent 70%), radial-gradient(600px 400px at 90% 90%, rgba(168,85,247,.25), transparent 70%), var(--side); }
   #login { width:min(380px,100%); background:var(--card); border:1px solid var(--line); border-radius:22px; padding:30px; box-shadow:0 30px 80px rgba(0,0,0,.45); }
-  #login .logo { width:48px; height:48px; font-size:24px; margin-bottom:14px; } #login h2 { display:block !important; margin:0 0 4px; font-size:22px; }
+  #login .logo { width:48px; height:48px; font-size:24px; margin-bottom:14px; } #login .logo img { width:38px; height:38px; } .logo img { display:block; } #login h2 { display:block !important; margin:0 0 4px; font-size:22px; }
   /* ───── responsive ───── */
   @media (max-width:980px) { .cols3 { grid-template-columns:1fr; } }
   @media (max-width:900px) {
@@ -288,7 +288,7 @@ function showLogin() {
     const pw = e.target.pw.value;
     await act(async () => { await api('POST', '/login', { password: pw }); boot(); });
   } },
-    h('div', { class: 'logo' }, '₹'), h('h2', {}, 'Paisa Admin'), h('p', { class: 'muted', style: 'margin:0 0 6px' }, 'Sign in to manage users, data, design and app settings.'),
+    logoEl(), h('h2', {}, 'PaisaDuniya Admin'), h('p', { class: 'muted', style: 'margin:0 0 6px' }, 'Sign in to manage users, data, design and app settings.'),
     h('div', { class: 'field' }, h('label', { for: 'pw' }, 'Admin password'), h('input', { type: 'password', id: 'pw', name: 'pw', autocomplete: 'current-password', required: true, style: 'width:100%', autofocus: true })),
     h('button', { class: 'btn primary', style: 'width:100%;justify-content:center;padding:11px' }, 'Sign in'))));
 }
@@ -302,6 +302,8 @@ const NAV = [
   ['System', [['audit', 'Audit log', 'check', 'Every admin action, recorded']]],
 ];
 const PAGES = Object.fromEntries(NAV.flatMap(([, items]) => items.map(([k, label, ic, sub]) => [k, { label, ic, sub }])));
+const LOGO = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="PaisaDuniya"><defs><linearGradient id="o" x1="0" x2="1"><stop offset="0" stop-color="#08B875"/><stop offset="1" stop-color="#27DDA0"/></linearGradient></defs><g transform="translate(-6.00 0) skewX(-6.84)" fill="#064E4A"><rect x="24" y="10" width="23" height="85" rx="5"/><rect x="24" y="10" width="60" height="58" rx="29"/></g><g fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><circle cx="55" cy="39" r="17"/><ellipse cx="55" cy="39" rx="7.14" ry="17"/><path d="M 38 39 H 72 M 55 22 V 56"/></g><path d="M 10.28 62.44 L 9.79 63.67 L 9.50 64.83 L 9.40 65.92 L 9.50 66.93 L 9.79 67.86 L 10.27 68.70 L 10.94 69.46 L 11.80 70.12 L 12.84 70.69 L 14.07 71.16 L 15.46 71.52 L 17.02 71.79 L 18.73 71.94 L 20.60 72.00 L 22.61 71.94 L 24.74 71.79 L 27.00 71.53 L 29.37 71.16 L 31.84 70.69 L 34.40 70.13 L 37.03 69.47 L 39.72 68.71 L 42.46 67.87 L 45.24 66.94 L 48.04 65.93 L 50.85 64.84 L 53.65 63.68 L 56.44 62.45 L 59.20 61.17 L 61.91 59.83 L 64.57 58.45 L 67.15 57.02 L 69.66 55.56 L 72.07 54.08 L 74.37 52.57 L 76.56 51.06 L 78.62 49.53 L 80.54 48.01 L 82.32 46.50 L 83.94 45.01 L 85.40 43.54 L 86.69 42.10 L 87.81 40.70 L 88.74 39.34 L 89.49 38.04 L 90.04 36.79 L 90.41 35.60 L 90.58 34.49 L 90.56 33.45 L 90.34 32.48 L 89.94 31.60 L 89.33 30.81 L 88.54 30.12 L 87.57 29.51 L 86.42 29.01 L 85.09 28.60 L 83.59 28.30 L 81.93 28.10 L 80.12 28.01 L 78.17 28.02" fill="none" stroke="url(#o)" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><polygon points="93.01,9.84 89.25,28.87 74.92,16.85" fill="#FFA114"/></svg>');
+const logoEl = () => h('div', { class: 'logo' }, h('img', { src: LOGO, alt: 'PaisaDuniya', width: 30, height: 30 }));
 const VIEWS = { overview: viewOverview, users: viewUsers, transactions: viewTransactions, sessions: viewSessions, feedback: viewFeedback, design: viewDesign, festivals: viewFestivals, controls: viewControls, audit: viewAudit };
 let tab = 'overview';
 let pendingSearch = '';
@@ -318,7 +320,7 @@ function boot() {
   drawThemeIcon();
   const close = () => shell.classList.remove('open');
   const side = h('aside', { class: 'sidebar', 'aria-label': 'Main menu' },
-    h('div', { class: 'brand' }, h('div', { class: 'logo' }, '₹'), h('div', {}, h('b', {}, 'Paisa'), h('small', {}, 'Admin console'))),
+    h('div', { class: 'brand' }, logoEl(), h('div', {}, h('b', {}, 'PaisaDuniya'), h('small', {}, 'Your Money. Your World.'))),
     NAV.map(([group, items]) => [h('div', { class: 'navgroup' }, group), items.map(([k, label, ic]) =>
       h('button', { class: 'navitem' + (k === tab ? ' on' : ''), 'data-tab': k, onclick: () => go(k) }, icon(ic), label, k === 'users' ? h('span', { class: 'badge', id: 'badgeUsers', hidden: true }) : k === 'feedback' ? h('span', { class: 'badge', id: 'badgeFeedback', hidden: true, style: 'background:#F59E0B;color:#1a1100' }) : null))]),
     h('div', { class: 'sidefoot' },
@@ -356,7 +358,7 @@ function go(k) {
   tab = k; location.hash = k;
   const p = PAGES[k];
   document.querySelectorAll('.navitem[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === k));
-  $('#pageTitle').textContent = p.label; $('#pageSub').textContent = p.sub; document.title = p.label + ' · Paisa Admin';
+  $('#pageTitle').textContent = p.label; $('#pageSub').textContent = p.sub; document.title = p.label + ' · PaisaDuniya Admin';
   const main = $('#main');
   main.classList.remove('view'); void main.offsetWidth; main.classList.add('view');
   main.replaceChildren(h('div', { class: 'empty' }, 'Loading…'));
@@ -724,9 +726,10 @@ function phonePreview(d, dark) {
   const icons = d.tabBar === 'icons';
   const dots = [0, 1, 2, 3, 4].map((i) => icons ? div({ width: '22px', height: '22px', borderRadius: '50%', display: 'grid', placeItems: 'center', background: i === 0 ? brand : 'transparent' }, div({ width: '9px', height: '9px', borderRadius: '3px', background: i === 0 ? on(brand) : sf.textMuted, opacity: i === 0 ? 1 : .5 }))
     : d.tabBar === 'underline' ? div({ position: 'relative', width: '12px', height: '12px', borderRadius: '4px', background: i === 0 ? brand : sf.textMuted, opacity: i === 0 ? 1 : .45 }, i === 0 ? div({ position: 'absolute', top: '-9px', left: '-3px', width: '18px', height: '2px', borderRadius: '2px', background: brand }) : null)
+    : d.tabBar === 'center' && i === 2 ? div({ width: '26px', height: '26px', marginTop: '-16px', borderRadius: '50%', background: 'linear-gradient(135deg,#b58aff,' + brand + ',#6a22e0)', boxShadow: '0 0 12px ' + brand, border: '2px solid ' + sf.bg })
     : dot(i, false));
   const common = { position: 'absolute', display: 'flex', justifyContent: 'space-around', alignItems: 'center', background: sf.card, height: '34px' };
-  const docked = d.tabBar === 'docked' || d.tabBar === 'underline';
+  const docked = d.tabBar === 'docked' || d.tabBar === 'underline' || d.tabBar === 'center';
   const tabCss = docked ? Object.assign(common, { left: '0', right: '0', bottom: '0', borderTop: '1px solid ' + sf.border, borderRadius: Math.max(0, d.shape.tab * k) + 'px ' + Math.max(0, d.shape.tab * k) + 'px 0 0' })
     : d.tabBar === 'pill' || icons ? Object.assign(common, { left: '16px', right: '16px', bottom: '10px', borderRadius: '99px', border: '1px solid ' + sf.border, boxShadow: '0 4px 10px rgba(0,0,0,.18)' })
     : Object.assign(common, { left: '8px', right: '8px', bottom: '8px', borderRadius: d.shape.tab * k + 'px', border: dark ? '1px solid ' + sf.border : '0', boxShadow: '0 4px 12px rgba(0,0,0,.18)' });

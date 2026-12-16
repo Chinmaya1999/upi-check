@@ -15,7 +15,7 @@ const CATS = [
 ] as const;
 const MAX = 2000;
 
-/** Free-text feedback + optional star rating. Goes to the Paisa team's admin dashboard. */
+/** Free-text feedback + optional star rating. Goes to the PaisaDuniya team's admin dashboard. */
 export function FeedbackModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -53,12 +53,12 @@ export function FeedbackModal({ visible, onClose }: { visible: boolean; onClose:
               <Ionicons name="checkmark" size={46} color={colors.income} />
             </View>
             <Text style={{ color: colors.text, fontSize: 24, fontWeight: '800', textAlign: 'center' }}>Thank you!</Text>
-            <Text style={{ color: colors.textMuted, fontSize: 15.5, lineHeight: 23, textAlign: 'center' }}>Your feedback reached the Paisa team. It helps us make the app better for everyone.</Text>
+            <Text style={{ color: colors.textMuted, fontSize: 15.5, lineHeight: 23, textAlign: 'center' }}>Your feedback reached the PaisaDuniya team. It helps us make the app better for everyone.</Text>
             <View style={{ alignSelf: 'stretch', marginTop: 8 }}><Button title="Done" onPress={onClose} /></View>
           </View>
         ) : (
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: space.lg, paddingBottom: insets.bottom + 32, gap: space.lg }}>
-            <Text style={{ color: colors.textMuted, fontSize: 15, lineHeight: 22 }}>How is Paisa working for you? Share an idea, report a problem, or tell us what you love.</Text>
+            <Text style={{ color: colors.textMuted, fontSize: 15, lineHeight: 22 }}>How is PaisaDuniya working for you? Share an idea, report a problem, or tell us what you love.</Text>
 
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {CATS.map((c) => {
