@@ -8,9 +8,6 @@
        Let's Encrypt: ISRG Root X1 + X2.  ZeroSSL (Caddy's automatic fallback CA): USERTrust RSA + ECC.
        The pin-set stops being enforced after the expiration date (fail-open) so a forgotten update can never lock users out;
        refresh the date (and re-verify hashes with openssl) each release. -->
-  <domain-config cleartextTrafficPermitted="true">
-    <domain includeSubdomains="false">43.205.228.121</domain>
-  </domain-config>
   <domain-config cleartextTrafficPermitted="false">
     <domain includeSubdomains="true">api.paisaduniya.in</domain>
     <pin-set expiration="2027-11-01">
