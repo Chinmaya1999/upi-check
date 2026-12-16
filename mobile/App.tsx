@@ -64,7 +64,7 @@ function Main({ profile, setProfile, signOut }: { profile: Profile; setProfile: 
     <Animated.View style={[{ flex: 1, backgroundColor: colors.bg }, fadeS]}>
       <NavigationContainer theme={{ ...(isDark ? DarkTheme : DefaultTheme), colors: { ...(isDark ? DarkTheme : DefaultTheme).colors, background: colors.bg, card: colors.card, text: colors.text, border: colors.border, primary: colors.brand } }}>
         <Tab.Navigator tabBar={(p) => <TabBar {...p} />} screenOptions={{ headerShown: false, animation: 'shift' }}>
-          <Tab.Screen name="Home">{({ navigation }) => <HomeScreen profile={profile} onAdd={() => setAdding(true)} onSeeAll={() => navigation.navigate('Transactions')} />}</Tab.Screen>
+          <Tab.Screen name="Home">{({ navigation }) => <HomeScreen profile={profile} onAdd={() => setAdding(true)} onSeeAll={() => navigation.navigate('Transactions')} onProfile={() => navigation.navigate('Profile')} />}</Tab.Screen>
           <Tab.Screen name="Transactions" component={TransactionsScreen} />
           <Tab.Screen name="Add" component={EmptyScreen} listeners={{ tabPress: (e) => { e.preventDefault(); setAdding(true); } }} />
           <Tab.Screen name="Analytics">{() => <DailyScreen onHistory={() => setHistory(true)} />}</Tab.Screen>

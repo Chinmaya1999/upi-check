@@ -139,7 +139,7 @@ export function TransactionsScreen() {
                 )}
                 <View>
                   <Text numberOfLines={1} style={{ color: on ? '#fff' : colors.text, fontWeight: '800', fontSize: 12.5 }}>{c ? c.bank.name.replace(/ (Payments )?Bank$/, '') : 'All banks'}</Text>
-                  <Text numberOfLines={1} style={{ color: on ? 'rgba(255,255,255,0.8)' : colors.textMuted, fontSize: 11 }}>{c ? `${c.list.length} txns · −${formatINR(c.d)}` : `${txns.length} txns`}</Text>
+                  <Text numberOfLines={1} style={{ color: on ? 'rgba(255,255,255,0.8)' : colors.textMuted, fontSize: 11 }}>{c ? `${c.list.length} txn${c.list.length === 1 ? '' : 's'} · −${formatINR(c.d)}` : `${txns.length} txn${txns.length === 1 ? '' : 's'}`}</Text>
                 </View>
               </Tap>
             </Animated.View>

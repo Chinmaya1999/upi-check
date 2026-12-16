@@ -80,8 +80,10 @@ export function ProfileScreen({ profile, onProfile, onSignOut, onBudgets }: { pr
   const toggle = (v: boolean, label: string, on: (b: boolean) => void) => <Switch value={v} trackColor={{ true: colors.brand }} accessibilityLabel={label} onValueChange={on} />;
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: insets.top + space.md, paddingBottom: 130, paddingHorizontal: space.lg, gap: space.xl }}>
-      <Text style={{ color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.8 }}>Profile</Text>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    {/* Pinned title; only the body below scrolls. */}
+    <Text style={{ color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.8, paddingTop: insets.top + space.md, paddingBottom: space.sm, paddingHorizontal: space.lg }}>Profile</Text>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: space.sm, paddingBottom: 130, paddingHorizontal: space.lg, gap: space.xl }}>
 
       <Card style={{ gap: 16 }}>
         <Tap onPress={() => setEditing(true)} label="Edit profile">
@@ -167,5 +169,6 @@ export function ProfileScreen({ profile, onProfile, onSignOut, onBudgets }: { pr
 
       <Text style={{ color: colors.textMuted, fontSize: 12, textAlign: 'center' }}>PaisaDuniya 0.7 · Made in India 🇮🇳</Text>
     </ScrollView>
+    </View>
   );
 }

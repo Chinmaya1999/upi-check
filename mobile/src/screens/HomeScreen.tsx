@@ -26,7 +26,7 @@ const greeting = () => {
 /** "chinmaya kumar" -> "Chinmaya Kumar" (first letter of every word upper-case). */
 const capitalize = (s: string) => s.trim().replace(/(^|\s)(\S)/g, (_, sp, c) => sp + c.toUpperCase());
 
-export function HomeScreen({ profile, onAdd, onSeeAll }: { profile: Profile; onAdd: () => void; onSeeAll: () => void }) {
+export function HomeScreen({ profile, onAdd, onSeeAll, onProfile }: { profile: Profile; onAdd: () => void; onSeeAll: () => void; onProfile: () => void }) {
   const { colors, motion, festival, design } = useTheme();
   const [day, setDay] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
@@ -51,7 +51,7 @@ export function HomeScreen({ profile, onAdd, onSeeAll }: { profile: Profile; onA
           <Tap onPress={onAdd} label="Add transaction" style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="add" size={24} color={colors.text} />
           </Tap>
-          <Avatar name={profile.name} size={42} />
+          <Tap onPress={onProfile} label="Open profile"><Avatar name={profile.name} size={42} /></Tap>
         </View>
       </View>
 
