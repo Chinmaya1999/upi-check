@@ -7,6 +7,7 @@ import { useStore } from '../data/store';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, Tap } from '../components/ui';
 import { SyncCard } from '../components/SyncCard';
+import { CategoriesScreen } from './CategoriesScreen';
 import { AnalyticsHeader } from '../components/AnalyticsHeader';
 
 const APP_LABEL: Record<PaymentApp, string> = { ...PAYMENT_APP_NAMES, unknown: 'Bank / other' };
@@ -15,6 +16,7 @@ const dayLabel = (k: string) => new Date(`${k}T12:00:00+05:30`).toLocaleDateStri
 
 /** Per-day debit / credit, split by the payment app that made the payment. */
 export function DailyScreen({ onHistory }: { onHistory?: () => void }) {
+  const [cats, setCats] = useState(false);
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { txns } = useStore();
@@ -26,6 +28,7 @@ export function DailyScreen({ onHistory }: { onHistory?: () => void }) {
   }, [txns]);
 
   return (
+    <>
     <FlatList
       style={{ flex: 1, backgroundColor: colors.bg }}
       data={days}
@@ -34,6 +37,16 @@ export function DailyScreen({ onHistory }: { onHistory?: () => void }) {
       ListHeaderComponent={txns.length ? (
         <View style={{ gap: space.md }}>
           <AnalyticsHeader />
+          <Tap onPress={() => setCats(true)} label="Open spending by category">
+            <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <Ionicons name="pie-chart" size={24} color={colors.brand} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: colors.text, fontWeight: '800', fontSize: 15 }}>EMI, SIP, salary & categories</Text>
+                <Text style={{ color: colors.textMuted, fontSize: 12.5 }}>How much, which date, matched to the bank SMS · pick any date range</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+            </Card>
+          </Tap>
           {onHistory ? (
             <Tap onPress={onHistory} label="Open full history">
               <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -77,5 +90,7 @@ export function DailyScreen({ onHistory }: { onHistory?: () => void }) {
         </Card>
       )}
     />
+    <CategoriesScreen visible={cats} onClose={() => setCats(false)} />
+    </>
   );
 }

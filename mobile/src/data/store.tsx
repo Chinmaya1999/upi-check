@@ -1,6 +1,6 @@
 import { AppState } from 'react-native';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { BUNDLE_NOTE, attributeApps, extractMerchant, buildDashboard, buildInsights, ingestBatch, isGenuineTxnText, type Dashboard, type RawTransaction, type Transaction } from '@upi/core';
+import { BUNDLE_NOTE, categorize, attributeApps, extractMerchant, buildDashboard, buildInsights, ingestBatch, isGenuineTxnText, type Dashboard, type RawTransaction, type Transaction } from '@upi/core';
 import * as db from './db';
 import { ensureNotifyPermission, ensureReceiveSms, hasSmsPermission, lockScreenCardEnabled, postNotification, pushWidget, readInbox } from './inbox';
 import { dedupeNear } from './dedupe';
@@ -239,6 +239,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           const diff = changed.filter((t) => current.get(t.id) !== t.merchant);
           if (diff.length) { await db.upsertMany(diff); await refresh(); }
           await db.setMeta('merchant2', '1');
+        }
+        // One-time: apply the new EMI / SIP / Salary categories to alerts already on the phone.
+        if ((await db.getMeta('cat2')) !== '1') {
+          const all = await db.loadAll();
+          const diff = all
+            .filter((t) => t.sources.includes('sms') && !t.sources.includes('manual'))
+            .map((t) => ({ t, c: categorize(t.merchant, t.narration, t.direction) }))
+            .filter(({ t, c }) => c.categoryId !== t.categoryId || c.needsReview !== t.needsReview)
+            .map(({ t, c }) => ({ ...t, categoryId: c.categoryId, needsReview: c.needsReview }));
+          if (diff.length) { await db.upsertMany(diff); await refresh(); }
+          await db.setMeta('cat2', '1');
         }
         if (await hasSmsPermission()) { await ensureReceiveSms(); await syncDevice(); }
         if (await lockScreenCardEnabled()) await ensureNotifyPermission(); // the lock-screen card is a notification

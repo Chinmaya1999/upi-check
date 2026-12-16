@@ -90,3 +90,14 @@ describe('categories for unlisted payees', () => {
     expect(categorize('Bank debit', 'Rs. 40 debited from a/c', 'debit').needsReview).toBe(true);
   });
 });
+
+describe('EMI / SIP / salary categories', () => {
+  it('categorises loan, SIP and salary alerts', () => {
+    expect(categorize('Bank debit', 'Rs 12,450 debited for EMI Loan A/c 4455 Bajaj Finserv', 'debit').categoryId).toBe('emi');
+    expect(categorize('Bank debit', 'ACH D- HDFC LTD-LOAN 9988 Rs 25,000', 'debit').categoryId).toBe('emi');
+    expect(categorize('Groww', 'UPI/1234/GROWW SIP/groww@icici', 'debit').categoryId).toBe('sip');
+    expect(categorize('Bank debit', 'Rs 5000 debited towards SIP Nippon India Mutual Fund', 'debit').categoryId).toBe('sip');
+    expect(categorize('Money received', 'Rs 85,000 credited. NEFT-ACME TECH-SALARY NOV', 'credit').categoryId).toBe('salary');
+    expect(categorize('Bank debit', 'salary advance repayment to Ravi', 'debit').categoryId).not.toBe('salary');
+  });
+});

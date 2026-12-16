@@ -53,3 +53,47 @@ export function analyzeHistory(txns: Transaction[]): HistoryAnalysis {
     avgDebitPerActiveDayPaise: spendDays ? Math.round(debit / spendDays) : 0,
   };
 }
+
+export interface CategoryGroup {
+  /** Payee / source, e.g. "Bajaj Finserv" — the same name on every row of the group. */
+  merchant: string;
+  count: number;
+  totalPaise: Paise;
+  txns: Transaction[]; // newest first
+}
+export interface CategoryReportRow {
+  categoryId: string;
+  debitPaise: Paise;
+  creditPaise: Paise;
+  count: number;
+  groups: CategoryGroup[];
+  txns: Transaction[]; // newest first
+}
+
+/**
+ * Category-wise report for a date range (inclusive yyyy-mm-dd, IST day keys).
+ * Only genuine bank debits/credits count; each row keeps the transactions (with the original SMS in `narration`/`originals`)
+ * so the app can show exactly which alert produced every amount and on which date.
+ */
+export function categoryReport(txns: Transaction[], fromDay: string | null, toDay: string | null): CategoryReportRow[] {
+  const rows = new Map<string, CategoryReportRow>();
+  for (const t of txns) {
+    if (t.status !== 'confirmed' || t.kind === 'reversal' || t.kind === 'self_transfer') continue;
+    if (fromDay && t.dayKey < fromDay) continue;
+    if (toDay && t.dayKey > toDay) continue;
+    const r = rows.get(t.categoryId) ?? { categoryId: t.categoryId, debitPaise: 0, creditPaise: 0, count: 0, groups: [], txns: [] };
+    if (t.direction === 'debit') r.debitPaise += t.amountPaise; else r.creditPaise += t.amountPaise;
+    r.count++; r.txns.push(t); rows.set(t.categoryId, r);
+  }
+  for (const r of rows.values()) {
+    r.txns.sort((a, b) => (a.occurredAt < b.occurredAt ? 1 : -1));
+    const g = new Map<string, CategoryGroup>();
+    for (const t of r.txns) {
+      const key = t.merchant.trim().toLowerCase();
+      const x = g.get(key) ?? { merchant: t.merchant, count: 0, totalPaise: 0, txns: [] };
+      x.count++; x.totalPaise += t.amountPaise; x.txns.push(t); g.set(key, x);
+    }
+    r.groups = [...g.values()].sort((a, b) => b.totalPaise - a.totalPaise);
+  }
+  return [...rows.values()].sort((a, b) => b.debitPaise + b.creditPaise - (a.debitPaise + a.creditPaise));
+}
