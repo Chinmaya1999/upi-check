@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { AppState, useColorScheme } from 'react-native';
-import { LAYOUT_DEFAULT, MOTIONS, contrastOn, resolveDesign, type Festival, type MotionSpec, type ResolvedDesign } from '@upi/core';
+import { DEFAULT_DESIGN_ID, LAYOUT_DEFAULT, MOTIONS, contrastOn, resolveDesign, type Festival, type MotionSpec, type ResolvedDesign } from '@upi/core';
 import * as db from '../data/db';
 import { pushWidgetFestival } from '../data/inbox';
 import { API_URL } from '../config';
@@ -12,7 +12,7 @@ export interface Palette {
 }
 
 /** The default look (Aurora) is also the fallback until the server's choice has ever been downloaded. */
-const DEFAULT_DESIGN: ResolvedDesign = resolveDesign('aurora');
+const DEFAULT_DESIGN: ResolvedDesign = resolveDesign(DEFAULT_DESIGN_ID);
 
 export function paletteFor(d: ResolvedDesign, isDark: boolean): Palette {
   const s = isDark ? d.dark : d.light;
@@ -43,7 +43,7 @@ function validDesign(x: any): x is ResolvedDesign {
   return !!x && typeof x.id === 'string' && typeof x.brand === 'string' && okSurface(x.dark) && okSurface(x.light)
     && Array.isArray(x.hero?.colors) && x.hero.colors.length === 3 && Array.isArray(x.hero?.orbs) && x.hero.orbs.length === 3
     && typeof x.shape?.card === 'number' && typeof x.shape?.control === 'number' && typeof x.shape?.tab === 'number'
-    && ['elevated', 'outlined', 'flat', 'brutal'].includes(x.cardStyle) && ['floating', 'docked', 'pill', 'icons', 'underline'].includes(x.tabBar)
+    && ['elevated', 'outlined', 'flat', 'brutal'].includes(x.cardStyle) && ['floating', 'docked', 'pill', 'icons', 'underline', 'center'].includes(x.tabBar)
     && typeof x.motionSpec?.damping === 'number' && typeof x.motionSpec?.enterMs === 'number';
 }
 

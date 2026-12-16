@@ -27,7 +27,7 @@ function Item({ name, focused, onPress }: { name: string; focused: boolean; onPr
   const pill = useAnimatedStyle(() => ({ opacity: s.value, transform: [{ scale: 0.6 + 0.4 * s.value }] }));
   const icon = useAnimatedStyle(() => ({ transform: [{ translateY: -3 * s.value }] }));
   return (
-    <Tap onPress={onPress} label={LABEL[name] ?? name} style={{ alignItems: 'center', width: iconsOnly ? 56 : 64, paddingVertical: 6 }}>
+    <Tap onPress={onPress} label={LABEL[name] ?? name} style={{ alignItems: 'center', ...(kind === 'center' ? { flex: 1 } : { width: iconsOnly ? 56 : 64 }), paddingVertical: 6 }}>
       {underline ? <Animated.View style={[{ position: 'absolute', top: -6, width: 28, height: 3, borderRadius: 2, backgroundColor: colors.brand }, pill]} /> : null}
       <View style={{ width: iconsOnly ? 48 : 52, height: iconsOnly ? 40 : 32, alignItems: 'center', justifyContent: 'center' }}>
         {!underline ? <Animated.View style={[{ position: 'absolute', width: iconsOnly ? 48 : 52, height: iconsOnly ? 40 : 32, borderRadius: iconsOnly ? 20 : r, backgroundColor: iconsOnly ? colors.brand : colors.brand + '2A' }, pill]} /> : null}
@@ -35,7 +35,7 @@ function Item({ name, focused, onPress }: { name: string; focused: boolean; onPr
           <Ionicons name={(ICONS[name]?.[focused ? 0 : 1] ?? 'ellipse') as never} size={iconsOnly ? 24 : 22} color={iconsOnly && focused ? colors.onBrand : focused ? colors.brand : colors.textMuted} />
         </Animated.View>
       </View>
-      {iconsOnly ? null : <Text style={{ fontSize: 11, fontWeight: focused ? '800' : '600', color: focused ? colors.text : colors.textMuted, marginTop: 2 }}>{LABEL[name] ?? name}</Text>}
+      {iconsOnly ? null : <Text style={{ fontSize: 11, fontWeight: focused ? '800' : '600', color: focused ? colors.text : colors.textMuted, marginTop: 2 }} numberOfLines={1}>{LABEL[name] ?? name}</Text>}
     </Tap>
   );
 }
