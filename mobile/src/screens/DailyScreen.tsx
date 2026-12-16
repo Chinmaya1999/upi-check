@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatINR, summarizeDay, summarizeDayByApp, type PaymentApp, PAYMENT_APP_NAMES } from '@upi/core';
 import { useTheme, space } from '../theme';
 import { useStore } from '../data/store';
+import { Ionicons } from '@expo/vector-icons';
 import { Card, Tap } from '../components/ui';
 import { SyncCard } from '../components/SyncCard';
 import { AnalyticsHeader } from '../components/AnalyticsHeader';
@@ -13,7 +14,7 @@ const APP_LABEL: Record<PaymentApp, string> = { ...PAYMENT_APP_NAMES, unknown: '
 const dayLabel = (k: string) => new Date(`${k}T12:00:00+05:30`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
 /** Per-day debit / credit, split by the payment app that made the payment. */
-export function DailyScreen() {
+export function DailyScreen({ onHistory }: { onHistory?: () => void }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { txns } = useStore();
@@ -30,7 +31,23 @@ export function DailyScreen() {
       data={days}
       keyExtractor={(d) => d.key}
       contentContainerStyle={{ paddingTop: insets.top + space.md, paddingBottom: 120, paddingHorizontal: space.lg, gap: space.md }}
-      ListHeaderComponent={txns.length ? <AnalyticsHeader /> : <View style={{ gap: space.md }}><Text style={{ color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.8 }}>Analytics</Text><SyncCard /></View>}
+      ListHeaderComponent={txns.length ? (
+        <View style={{ gap: space.md }}>
+          <AnalyticsHeader />
+          {onHistory ? (
+            <Tap onPress={onHistory} label="Open full history">
+              <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <Ionicons name="calendar" size={24} color={colors.brand} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: colors.text, fontWeight: '800', fontSize: 15 }}>Full history</Text>
+                  <Text style={{ color: colors.textMuted, fontSize: 12.5 }}>Every month and day: debit, credit and each transaction</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+              </Card>
+            </Tap>
+          ) : null}
+        </View>
+      ) : <View style={{ gap: space.md }}><Text style={{ color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.8 }}>Analytics</Text><SyncCard /></View>}
       renderItem={({ item: d }) => (
         <Card style={{ gap: 10 }}>
           <Tap onPress={() => setOpen(open === d.key ? null : d.key)} label={`Day ${dayLabel(d.key)}`}>

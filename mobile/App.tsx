@@ -21,7 +21,10 @@ import { BudgetsScreen } from './src/screens/BudgetsScreen';
 import { AddTransactionModal } from './src/screens/AddTransactionModal';
 import { Button } from './src/components/ui';
 import { useStore } from './src/data/store';
-import { hasSmsPermission } from './src/data/inbox';
+import { hasSmsPermission, inboxAvailable } from './src/data/inbox';
+import * as db from './src/data/db';
+import { HistoryIntro } from './src/screens/HistoryIntro';
+import { HistoryScreen } from './src/screens/HistoryScreen';
 import { SMS_ENABLED } from './src/config';
 import { AppState } from 'react-native';
 
@@ -30,31 +33,45 @@ const Tab = createBottomTabNavigator();
 function Main({ profile, setProfile, signOut }: { profile: Profile; setProfile: (p: Profile) => void; signOut: () => void }) {
   const { colors, isDark } = useTheme();
   const [adding, setAdding] = useState(false);
-  const { syncDevice } = useStore();
+  const { syncDevice, ready, txns } = useStore();
+  // First launch after install: analyse the whole SMS history and show it. Existing users (already have data) skip it.
+  const [intro, setIntro] = useState<'check' | 'show' | 'hide'>('check');
+  const [history, setHistory] = useState(false);
+  useEffect(() => {
+    if (!ready || intro !== 'check') return;
+    (async () => {
+      const done = (await db.getMeta('historyIntro')) === '1';
+      if (done || !SMS_ENABLED || !inboxAvailable || txns.length) { if (!done) await db.setMeta('historyIntro', '1'); setIntro('hide'); }
+      else setIntro('show');
+    })().catch(() => setIntro('hide'));
+  }, [ready, intro, txns.length]);
   // Quietly pull new SMS/notifications on launch and whenever the app returns to the foreground.
   useEffect(() => {
-    const run = () => { hasSmsPermission().then((ok) => { if (ok || !SMS_ENABLED) return syncDevice(); }).catch(() => {}); };
+    const run = () => { if (intro !== 'hide') return; hasSmsPermission().then((ok) => { if (ok || !SMS_ENABLED) return syncDevice(); }).catch(() => {}); };
     run();
     const sub = AppState.addEventListener('change', (st) => { if (st === 'active') run(); });
     return () => sub.remove();
-  }, [syncDevice]);
+  }, [syncDevice, intro]);
   // Soft cross-fade whenever the theme flips.
   const fade = useSharedValue(1);
   useEffect(() => { fade.value = 0.55; fade.value = withTiming(1, { duration: 350 }); }, [isDark, fade]);
   const fadeS = useAnimatedStyle(() => ({ opacity: fade.value }));
 
+  if (intro === 'check') return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
+  if (intro === 'show') return <HistoryIntro onFinish={(open) => { setIntro('hide'); if (open) setHistory(true); }} />;
   return (
     <Animated.View style={[{ flex: 1, backgroundColor: colors.bg }, fadeS]}>
       <NavigationContainer theme={{ ...(isDark ? DarkTheme : DefaultTheme), colors: { ...(isDark ? DarkTheme : DefaultTheme).colors, background: colors.bg, card: colors.card, text: colors.text, border: colors.border, primary: colors.brand } }}>
         <Tab.Navigator tabBar={(p) => <TabBar {...p} />} screenOptions={{ headerShown: false, animation: 'shift' }}>
           <Tab.Screen name="Home">{({ navigation }) => <HomeScreen profile={profile} onAdd={() => setAdding(true)} onSeeAll={() => navigation.navigate('Transactions')} />}</Tab.Screen>
           <Tab.Screen name="Transactions" component={TransactionsScreen} />
-          <Tab.Screen name="Analytics" component={DailyScreen} />
+          <Tab.Screen name="Analytics">{() => <DailyScreen onHistory={() => setHistory(true)} />}</Tab.Screen>
           <Tab.Screen name="Budgets" component={BudgetsScreen} />
           <Tab.Screen name="Profile">{() => <ProfileScreen profile={profile} onProfile={setProfile} onSignOut={signOut} />}</Tab.Screen>
         </Tab.Navigator>
       </NavigationContainer>
       <AddTransactionModal visible={adding} onClose={() => setAdding(false)} />
+      <HistoryScreen visible={history} onClose={() => setHistory(false)} />
     </Animated.View>
   );
 }

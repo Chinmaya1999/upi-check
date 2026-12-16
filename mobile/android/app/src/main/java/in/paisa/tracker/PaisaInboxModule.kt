@@ -26,6 +26,7 @@ import org.json.JSONArray
 /** Bridge for on-device inputs: bank SMS (READ_SMS) and payment-app notifications (Notification Access). */
 class PaisaInboxModule(private val ctx: ReactApplicationContext) : ReactContextBaseJavaModule(ctx) {
   override fun getName() = "PaisaInbox"
+  private val PERSONAL_NUMBER = Regex("^\\+?[\\d\\s-]{8,}$")
 
   /** SMS received after [sinceMs], oldest first. Requires the READ_SMS runtime permission. */
   @ReactMethod
@@ -39,9 +40,12 @@ class PaisaInboxModule(private val ctx: ReactApplicationContext) : ReactContextB
         "date ASC LIMIT $limit",
       )?.use { c ->
         while (c.moveToNext()) {
+          val addr = c.getString(1) ?: ""
+          // Chats with people (plain phone numbers) are never bank alerts: skip them here so a huge inbox stays light on memory.
+          if (PERSONAL_NUMBER.matches(addr)) continue
           val m = Arguments.createMap()
           m.putString("id", c.getString(0))
-          m.putString("address", c.getString(1) ?: "")
+          m.putString("address", addr)
           m.putString("body", c.getString(2) ?: "")
           m.putDouble("date", c.getLong(3).toDouble())
           out.pushMap(m)

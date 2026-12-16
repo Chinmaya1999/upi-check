@@ -59,7 +59,7 @@ export interface InboxBatch { sms: RawTransaction[]; notifications: RawTransacti
 /** Reads everything new since [sinceMs] and converts it to RawTransactions. Parsing is pure (see @upi/core). */
 export async function readInbox(sinceMs: number): Promise<InboxBatch> {
   if (!native) return { sms: [], notifications: [], scannedSms: 0, newestSmsAt: sinceMs };
-  const msgs = (await hasSmsPermission()) ? await native.readSms(sinceMs, 20000) : [];
+  const msgs = (await hasSmsPermission()) ? await native.readSms(sinceMs, 200000) : [];
   const sms = msgs.map(parseBankSms).filter((x): x is RawTransaction => !!x);
   const notifs = (await notificationAccessEnabled()) ? await native.drainNotifications() : [];
   // Payment/bank apps, plus (direct build) bank messages that reached the SMS app as RCS and never hit the SMS inbox.

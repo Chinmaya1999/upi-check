@@ -5,10 +5,17 @@ export interface SmsMessage { id: string | number; address: string; body: string
 export interface AppNotification { id: string; pkg: string; title: string; text: string; postedAt: number }
 
 const NOT_A_TXN = /\b(otp|one[- ]time|verification code|will be (?:debited|credited)|has been requested|request(?:ed)? (?:money|from)|collect request|declined|failed|unsuccessful|reversed|not (?:been )?(?:debited|credited)|if not (?:done|you)|minimum (?:amount )?due|total (?:amount )?due|payment due|bill (?:of|for)|statement|e-?mandate|autopay|reminder|offer|cashback offer|apply now|click|loan|emi due|kyc|unlock|pre-?approved|approval|flat rs\.?\s?[\d,]+\s+cashback|check now|eligible|limit (?:of|up to|upto))\b/i;
-const DEBIT_WORDS = /\b(debited|debit|spent|sent|paid|withdrawn|purchase|purchased|deducted|transferred to|trf to)\b/i;
-const CREDIT_WORDS = /\b(credited|credit(?:ed)? to|received|deposited|refund(?:ed)?)\b/i;
+const DEBIT_WORDS = /\b(debited|debit|dr|spent|sent|paid|withdrawn|purchase|purchased|deducted|transferred to|trf to)\b/i;
+const CREDIT_WORDS = /\b(credited|credit(?:ed)? to|cr|received|deposited|refund(?:ed)?)\b/i;
 // (?!…) rejects shorthand like "Rs.5L" / "Rs.2K" / "Rs.1Cr", which are marketing figures, not real amounts.
-const AMOUNT = /(?:rs\.?|inr|₹)\s*([\d,]+(?:\.\d{1,2})?)(?![\d,]*\s?(?:l|k|cr|lakh|lac|crore)\b)/i;
+const AMOUNT = /(?:rs\.?:?|inr|₹)\s*([\d,]+(?:\.\d{1,2})?)(?![\d,]*\s?(?:l|k|cr|lakh|lac|crore)\b)/i;
+
+/** SBI-style alerts carry no currency mark: "debited by 150.0", "credited for 900.00". */
+const BARE_AMOUNT = /\b(?:debited|credited)\s+(?:by|for|with)\s+([\d,]+(?:\.\d{1,2})?)\b/i;
+/** The transaction amount in a bank SMS (digits as written, may contain commas), or null. */
+function findAmount(text: string): string | null {
+  return text.match(AMOUNT)?.[1] ?? text.match(BARE_AMOUNT)?.[1] ?? null;
+}
 
 /** Sender IDs like "AX-HDFCBK", "VM-SBIUPI", "JD-ICICIT-S"; personal numbers are ignored. */
 export function looksLikeBankSender(address: string): boolean {
@@ -17,15 +24,15 @@ export function looksLikeBankSender(address: string): boolean {
 
 /** A genuine debit/credit alert always points at the user's own account, card or a UPI/bank rail. Merchant receipts
  *  ("Txn ID", "Order #") and registration/policy receipts do not, so they are not counted. */
-const TXN_ANCHOR = /\b(?:a\/c|acct?|account|card|upi|vpa|imps|neft|rtgs|atm)\b|\bx{2,}\d{3,4}\b|\*{2,}\d{3,4}/i;
+const TXN_ANCHOR = /\b(?:a\/c|ac(?:ct?)?|account|card|upi|vpa|imps|neft|rtgs|atm)\b|\bx{2,}\d{3,4}\b|\*{2,}\d{3,4}/i;
 /** Promotions, bonuses, receipts and phishing that merely contain "credited"/"debit" and an amount. */
 const FAKE_HINT = /\b(?:won|winner|lottery|prize|congratulations|claim|gift|click here|update your kyc|(?:will be )?(?:blocked|suspended)|bit\.ly|tinyurl|sale|discount|cashback|bonus|redeem|rewards?|points?|vouchers?|coupons?|promo|promo code|use code|coupon code|code:|use [A-Z0-9]{5,}|shop now|visit|t&c|worth|checkout|benefit|exclusive|warranty|exchange|birthday|off on|min(?:imum)?\s+(?:purchase|order|rs)|order\s*#|enjoy|receipt no)\b/i;
 const LINK = /https?:\/\/|\bwww\.|\b[a-z0-9-]+\.(?:io|ltd|co|com|in|me)\/|\bbit\.ly/i;
-const MASKED_ACCOUNT = /\b(?:a\/c|acct?|account|card)\W{0,6}(?:no\.?\W{0,3})?(?:x+|\*+|\.+)?\s?\d{3,4}\b/i;
+const MASKED_ACCOUNT = /\b(?:\ba\/c|\bac(?:ct?)?\b|\baccount|\bcard)\W{0,6}(?:no\.?\W{0,3})?(?:x+|\*+|\.+)?\s?\d{3,4}\b/i;
 /** True for a completed debit/credit alert on the user's account. Everything else (promos, OTPs, receipts, chats) is false. */
 export function isGenuineTxnText(text: string): boolean {
   const body = text.replace(/\s+/g, ' ').trim();
-  if (NOT_A_TXN.test(body) || FAKE_HINT.test(body) || !TXN_ANCHOR.test(body) || !AMOUNT.test(body)) return false;
+  if (NOT_A_TXN.test(body) || FAKE_HINT.test(body) || !TXN_ANCHOR.test(body) || !findAmount(body)) return false;
   // A link is fine only when the message names a masked account (real alerts); promos with links never do.
   return !LINK.test(body) || MASKED_ACCOUNT.test(body);
 }
@@ -52,12 +59,12 @@ export function parseBankSms(m: SmsMessage): RawTransaction | null {
   // Ignore the trailing "Avl Bal Rs.x" amount: cut before the balance clause when extracting the txn amount.
   const balIdx = body.search(/\b(?:avl|avail(?:able)?|total|clear)\.?\s*bal/i);
   const main = balIdx > 0 ? body.slice(0, balIdx) : body;
-  const amt = main.match(AMOUNT);
-  if (!amt) return null;
+  const amtText = findAmount(main);
+  if (!amtText) return null;
   const direction = detectDirection(main);
   if (!direction) return null;
 
-  const last4 = body.match(/(?:a\/c|acct?|account|card)\W{0,6}(?:no\.?\W{0,3})?(?:x+|\*+|\.+)?\s?(\d{3,4})\b/i)?.[1];
+  const last4 = body.match(/(?:\ba\/c|\bac(?:ct?)?\b|\baccount|\bcard)\W{0,6}(?:no\.?\W{0,3})?(?:x+|\*+|\.+)?\s?(\d{3,4})\b/i)?.[1];
   const ref = body.match(/(?:upi\s*(?:ref(?:erence)?)?(?:\s*no\.?)?|ref(?:erence)?(?:\s*no\.?)?|rrn|utr|txn\s*id)\W{0,4}(\d{12})\b/i)?.[1];
   const vpa = body.match(/([a-z0-9._-]{2,}@[a-z]{2,})/i)?.[1];
   // Debits name the payee after "to"; credits name the payer after "from". (A bank's own name follows the other word.)
@@ -74,7 +81,7 @@ export function parseBankSms(m: SmsMessage): RawTransaction | null {
     source: 'sms',
     sourceRecordId: `sms:${m.id}`,
     accountId: `${senderCode(m.address)}:${last4 ?? 'xxxx'}`,
-    amount: amt[1]!.replace(/,/g, ''),
+    amount: amtText.replace(/,/g, ''),
     date: toIso(m.date),
     direction,
     narration,
@@ -250,7 +257,7 @@ export function attributeApps(all: Transaction[]): { update: Transaction[]; remo
   const update = new Map<string, Transaction>();
   const remove: string[] = [];
   // "…in your slice bank a/c xx9882" names the account the money moved in. A bank record for a different account is a different payment.
-  const last4Of = (t: Transaction) => JSON.stringify(t.originals).match(/(?:a\/c|acct?|account|card)\W{0,6}(?:no\.?\W{0,3})?(?:x+|\*+|\.+)?\s?(\d{3,4})\b/i)?.[1];
+  const last4Of = (t: Transaction) => JSON.stringify(t.originals).match(/(?:\ba\/c|\bac(?:ct?)?\b|\baccount|\bcard)\W{0,6}(?:no\.?\W{0,3})?(?:x+|\*+|\.+)?\s?(\d{3,4})\b/i)?.[1];
   for (const a of appOnly) {
     const at = Date.parse(a.occurredAt);
     const aL4 = last4Of(a);
