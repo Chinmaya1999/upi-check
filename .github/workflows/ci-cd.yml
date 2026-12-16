@@ -17,10 +17,9 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}   # never cancel a deploy half-way
 
 env:
-  SERVER_HOST: 13.201.66.53
   SERVER_USER: ec2-user
-  API_URL: https://api.paisaduniya.in
-  ADMIN_URL: https://paisaduniya.in
+  API_URL: http://43.205.228.121:8090
+  ADMIN_URL: http://43.205.228.121:8091
   IMAGE: awsmallick1999/paisa-api
 
 jobs:
@@ -128,6 +127,8 @@ jobs:
     needs: image
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      SERVER_HOST: ${{ secrets.HOST }}
     steps:
       - uses: actions/checkout@v4
       - name: Configure SSH
@@ -151,7 +152,8 @@ jobs:
           ssh-keyscan -T 10 -H "$SERVER_HOST" >> ~/.ssh/known_hosts
       - name: Upload deploy files
         run: |
-          scp -i ~/.ssh/deploy.pem infra/deploy.sh infra/backup-db.sh infra/docker-compose.yml infra/Caddyfile \
+          ssh -i ~/.ssh/deploy.pem "$SERVER_USER@$SERVER_HOST" 'mkdir -p ~/paisa/data ~/paisa/backups && sudo chown -R 1000:1000 ~/paisa/data ~/paisa/backups 2>/dev/null || true'
+          scp -i ~/.ssh/deploy.pem infra/deploy.sh infra/backup-db.sh infra/docker-compose.yml infra/nginx-paisa.conf \
             "$SERVER_USER@$SERVER_HOST:~/paisa/"
       - name: Write admin dashboard password to server
         env:
@@ -177,21 +179,24 @@ jobs:
         run: |
           ssh -i ~/.ssh/deploy.pem "$SERVER_USER@$SERVER_HOST" \
             "(crontab -l 2>/dev/null | grep -v backup-db.sh; echo '0 21 * * * bash \$HOME/paisa/backup-db.sh >> \$HOME/paisa/backups/cron.log 2>&1') | crontab -"
-      - name: Wait for HTTPS certificate
+      - name: Install nginx ports for Paisa (8090 API, 8091 admin)
         run: |
-          # First deploy on a new domain: Caddy needs a few seconds to obtain the Let's Encrypt certificate.
-          for i in $(seq 1 30); do
-            curl -fsS -m 10 "$API_URL/health" >/dev/null 2>&1 && { echo "HTTPS is up"; exit 0; }
-            sleep 6
+          ssh -i ~/.ssh/deploy.pem "$SERVER_USER@$SERVER_HOST" \
+            "sudo cp ~/paisa/nginx-paisa.conf /etc/nginx/conf.d/paisa.conf && sudo nginx -t && sudo systemctl reload nginx"
+      - name: Wait for public API
+        run: |
+          for i in $(seq 1 20); do
+            curl -fsS -m 10 "$API_URL/health" >/dev/null 2>&1 && { echo "API is up"; exit 0; }
+            sleep 5
           done
-          echo "::error title=HTTPS not reachable::$API_URL did not come up. Check DNS, security group port 443, and 'docker logs paisa-caddy'."; exit 1
+          echo "::error title=API not reachable::$API_URL did not come up. Check the AWS security group allows TCP 8090 and 8091."; exit 1
       - name: Smoke test public API (${{ env.API_URL }})
         env:
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}   # lets the test create its throwaway verified account via the admin API
         run: bash scripts/smoke-test.sh "$API_URL" "$ADMIN_URL"
       - name: Show server state on failure
         if: failure()
-        run: ssh -i ~/.ssh/deploy.pem "$SERVER_USER@$SERVER_HOST" 'docker ps -a; docker logs --tail 80 paisa-api 2>&1 || true; docker logs --tail 40 paisa-caddy 2>&1 || true'
+        run: ssh -i ~/.ssh/deploy.pem "$SERVER_USER@$SERVER_HOST" 'docker ps -a; docker logs --tail 80 paisa-api 2>&1 || true'
 
   # ── 4. Build the Android APK against the live API (parallel to image/deploy) ────────────────────
   apk:
