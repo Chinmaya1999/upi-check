@@ -6,8 +6,7 @@ import { useTheme, space } from '../theme';
 import { useStore } from '../data/store';
 import { Card, Tap } from '../components/ui';
 import { Avatar } from '../components/Avatar';
-import { PremiumScreen } from '../components/Plus';
-import { usePlan } from '../data/plan';
+import { PlusCard } from '../components/Plus';
 import { setAvatarLocal } from '../data/avatar';
 import { EditProfile } from './EditProfile';
 import { FeedbackModal } from './FeedbackModal';
@@ -59,8 +58,6 @@ export function ProfileScreen({ profile, onProfile, onSignOut, onBack }: { profi
     return () => sub.remove();
   }, [page]);
   const [editing, setEditing] = useState(false);
-  const [premium, setPremium] = useState(false);
-  const { plan } = usePlan();
   const [sources, setSources] = useState(false);
   const [feedback, setFeedback] = useState(false);
   const [secure, setSecure] = useState(true);
@@ -133,17 +130,13 @@ export function ProfileScreen({ profile, onProfile, onSignOut, onBack }: { profi
           </View>
         </View>
       </Card>
+          <PlusCard />
           <Card style={{ paddingVertical: 4, paddingHorizontal: 0 }}>
             <Row first icon="person-outline" title="Account" sub="Your details and password" onPress={() => setPage('account')} />
             <Row icon="notifications-outline" title="Notifications" sub="Alerts and lock screen" onPress={() => setPage('notifications')} />
             <Row icon="shield-checkmark-outline" title="Security" sub="App lock and privacy" onPress={() => setPage('security')} />
             <Row icon="settings-outline" title="App settings" sub="Theme, backup and help" onPress={() => setPage('app')} />
           </Card>
-          {plan.enabled || plan.premiumUntil ? (
-            <Card style={{ paddingVertical: 4, paddingHorizontal: 0 }}>
-              <Row first icon="star" title="PaisaDuniya Plus" sub={plan.premiumUntil && plan.premiumUntil > Date.now() ? 'Active' : 'See what is included'} onPress={() => setPremium(true)} />
-            </Card>
-          ) : null}
           <Card style={{ paddingVertical: 4, paddingHorizontal: 0 }}>
             <Row first icon="log-out-outline" title="Sign out" onPress={askSignOut} />
           </Card>
@@ -215,7 +208,6 @@ export function ProfileScreen({ profile, onProfile, onSignOut, onBack }: { profi
       )}
 
       <EditProfile visible={editing} profile={profile} onClose={() => setEditing(false)} onProfile={onProfile} />
-      <PremiumScreen visible={premium} onClose={() => setPremium(false)} />
       <FeedbackModal visible={feedback} onClose={() => setFeedback(false)} />
     </ScrollView>
     </View>

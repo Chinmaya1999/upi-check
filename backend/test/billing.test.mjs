@@ -38,11 +38,13 @@ const setPaid = (v) => { const db = new DatabaseSync(DB); db.prepare("INSERT OR 
 
 test('nothing can be bought until the admin turns paid plans on', async () => {
   assert.equal((await call('GET', '/billing/plan')).b.enabled, false);
+  assert.equal((await call('GET', '/billing/plan')).b.offered, false);
   assert.equal((await call('POST', '/billing/start', { plan: 'monthly', phone: '9876543210' })).s, 503);
 });
 
 test('Plus is granted once, only after Cashfree reports the full amount paid', async () => {
   setPaid(true);
+  assert.equal((await call('GET', '/billing/plan')).b.offered, true);
   assert.equal((await call('POST', '/billing/start', { plan: 'free', phone: '9876543210' })).s, 400);
   assert.equal((await call('POST', '/billing/start', { plan: 'monthly' })).s, 400);
   const start = await call('POST', '/billing/start', { plan: 'monthly', phone: '+91 98765 43210', amount: 1 });

@@ -20,10 +20,10 @@ const FEED = [
   { bank: bank('axis', 'Axis Bank', 'A', '#97144D'), who: 'Rent received', time: 'Yesterday', amt: '+₹8,500', debit: false },
 ];
 const FEATURES = [
-  { icon: 'notifications', title: 'Budget alerts', text: 'Daily, weekly, monthly limits. A sound the second you cross one.', c: ['#F59F00', '#FF6B6B'] },
-  { icon: 'business', title: 'Bank-wise view', text: 'Every bank and account, with debit, credit and exact times.', c: ['#339AF0', '#845EF7'] },
-  { icon: 'stats-chart', title: 'Live charts', text: 'Trends, categories and cash-flow that draw themselves.', c: ['#12B886', '#15AABF'] },
-  { icon: 'download', title: 'Reports', text: 'Download daily, weekly or monthly spend & credit reports.', c: ['#CC5DE8', '#5C7CFA'] },
+  { icon: 'notifications', title: 'Budget alerts', text: 'Daily, weekly, monthly limits. A sound the second you cross one.' },
+  { icon: 'business', title: 'Bank-wise view', text: 'Every bank and account, with debit, credit and exact times.' },
+  { icon: 'stats-chart', title: 'Live charts', text: 'Trends, categories and cash-flow that draw themselves.' },
+  { icon: 'download', title: 'Reports', text: 'Download daily, weekly or monthly spend & credit reports.' },
 ] as const;
 
 function Orb({ size, color, style, dx, dy, ms, reduce }: { size: number; color: string; style: object; dx: number; dy: number; ms: number; reduce: boolean }) {
@@ -49,11 +49,11 @@ function ShimmerCta({ onPress }: { onPress: () => void }) {
   return (
     <Pressable onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); onPress(); }} accessibilityRole="button" accessibilityLabel="Get started"
       style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-      <LinearGradient colors={['#B58AFF', '#873BFF', '#6A22E0']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-        style={{ height: 62, borderRadius: 20, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 10, overflow: 'hidden', shadowColor: '#873BFF', shadowOpacity: 0.55, shadowRadius: 22, shadowOffset: { width: 0, height: 8 }, elevation: 12 }}>
+      <LinearGradient colors={['#EBD7A6', '#D9B872', '#B38F4A']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+        style={{ height: 62, borderRadius: 20, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 10, overflow: 'hidden', shadowColor: '#D9B872', shadowOpacity: 0.55, shadowRadius: 22, shadowOffset: { width: 0, height: 8 }, elevation: 12 }}>
         <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, bottom: 0, width: 70, backgroundColor: 'rgba(255,255,255,0.35)' }, sweep]} />
-        <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '800' }}>Get started</Text>
-        <Ionicons name="arrow-forward" size={21} color="#FFFFFF" />
+        <Text style={{ color: '#17130A', fontSize: 18, fontWeight: '800' }}>Get started</Text>
+        <Ionicons name="arrow-forward" size={21} color="#17130A" />
       </LinearGradient>
     </Pressable>
   );
@@ -70,11 +70,11 @@ export function LandingScreen({ onStart }: { onStart: () => void }) {
   const enter = (d: number) => (reduce ? undefined : FadeInDown.delay(d).duration(600).springify().damping(16));
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#080817' }}>
-      <LinearGradient colors={['#080817', '#140B3A', '#1E0F55']} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
-      <Orb size={360} color="rgba(33,214,154,0.12)" style={{ left: -150, top: 380 }} dx={60} dy={-40} ms={4800} reduce={reduce} />
-      <Orb size={320} color="rgba(135,59,255,0.32)" style={{ right: -130, top: -60 }} dx={-40} dy={60} ms={5600} reduce={reduce} />
-      <Orb size={180} color="rgba(181,138,255,0.18)" style={{ right: 10, top: 520 }} dx={-24} dy={-30} ms={3800} reduce={reduce} />
+    <View style={{ flex: 1, backgroundColor: '#0A0A0C' }}>
+      <LinearGradient colors={['#0A0A0C', '#121009', '#1D180D']} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+      <Orb size={360} color="rgba(217,184,114,0.03)" style={{ left: -150, top: 380 }} dx={60} dy={-40} ms={4800} reduce={reduce} />
+      <Orb size={320} color="rgba(217,184,114,0.06)" style={{ right: -130, top: -60 }} dx={-40} dy={60} ms={5600} reduce={reduce} />
+      <Orb size={180} color="rgba(235,215,166,0.03)" style={{ right: 10, top: 520 }} dx={-24} dy={-30} ms={3800} reduce={reduce} />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: insets.top + 22, paddingBottom: 170 }}>
         <Animated.View entering={enter(0)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 24 }}>
@@ -87,7 +87,7 @@ export function LandingScreen({ onStart }: { onStart: () => void }) {
             {['Know', 'where'].map((w, i) => <Word key={w} w={w} i={i} reduce={reduce} />)}
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-            <Word w="every" i={2} reduce={reduce} /><Word w="rupee" i={3} color="#B58AFF" reduce={reduce} /><Word w="goes." i={4} reduce={reduce} />
+            <Word w="every" i={2} reduce={reduce} /><Word w="rupee" i={3} color="#D9B872" reduce={reduce} /><Word w="goes." i={4} reduce={reduce} />
           </View>
           <Animated.Text entering={enter(900)} style={{ color: 'rgba(255,255,255,0.7)', fontSize: 17, lineHeight: 26, marginTop: 14 }}>
             Your bank SMS, turned into a calm, private money dashboard. Every bank. Every debit. Every credit.
@@ -97,7 +97,7 @@ export function LandingScreen({ onStart }: { onStart: () => void }) {
         <Animated.View entering={reduce ? undefined : FadeInUp.delay(500).duration(700).springify().damping(15)} style={{ marginHorizontal: 20, marginTop: 30 }}>
           <View style={{ backgroundColor: 'rgba(255,255,255,0.07)', borderColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderRadius: 28, padding: 18 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#3DDBA9' }} />
+              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#3CCB8F' }} />
               <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 12.5, fontWeight: '700', letterSpacing: 0.8 }}>LIVE FROM YOUR BANK SMS · EXAMPLE</Text>
             </View>
             <View style={{ height: 3 * 62 }}>
@@ -109,7 +109,7 @@ export function LandingScreen({ onStart }: { onStart: () => void }) {
                     <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>{r.who}</Text>
                     <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 12 }}>{r.time} · {r.bank.name.replace(/ (Payments )?Bank$/, '')}</Text>
                   </View>
-                  <Text style={{ color: r.debit ? '#FF647C' : '#21D69A', fontWeight: '800', fontSize: 16 }}>{r.amt}</Text>
+                  <Text style={{ color: r.debit ? '#F2766B' : '#3CCB8F', fontWeight: '800', fontSize: 16 }}>{r.amt}</Text>
                 </Animated.View>
               ))}
             </View>
@@ -129,9 +129,9 @@ export function LandingScreen({ onStart }: { onStart: () => void }) {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}>
             {FEATURES.map((f) => (
               <View key={f.title} style={{ width: 210, padding: 18, borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', gap: 10 }}>
-                <LinearGradient colors={[f.c[0], f.c[1]]} style={{ width: 46, height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center' }}>
-                  <Ionicons name={f.icon} size={23} color="#fff" />
-                </LinearGradient>
+                <View style={{ width: 46, height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(217,184,114,0.14)', borderWidth: 1, borderColor: 'rgba(217,184,114,0.35)' }}>
+                  <Ionicons name={f.icon} size={23} color="#D9B872" />
+                </View>
                 <Text style={{ color: '#fff', fontSize: 17, fontWeight: '800' }}>{f.title}</Text>
                 <Text style={{ color: 'rgba(255,255,255,0.62)', fontSize: 13.5, lineHeight: 20 }}>{f.text}</Text>
               </View>
@@ -140,7 +140,7 @@ export function LandingScreen({ onStart }: { onStart: () => void }) {
         </Animated.View>
       </ScrollView>
 
-      <LinearGradient colors={['rgba(8,8,23,0)', 'rgba(8,8,23,0.95)', '#080817']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 40, paddingHorizontal: 22, paddingBottom: insets.bottom + 16 }}>
+      <LinearGradient colors={['rgba(10,10,12,0)', 'rgba(10,10,12,0.95)', '#0A0A0C']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 40, paddingHorizontal: 22, paddingBottom: insets.bottom + 16 }}>
         <Animated.View entering={enter(1500)}>
           <ShimmerCta onPress={onStart} />
           <Text style={{ color: 'rgba(255,255,255,0.5)', fontSize: 12.5, textAlign: 'center', marginTop: 12 }}>SMS is read on your phone. No UPI PIN, ever.</Text>

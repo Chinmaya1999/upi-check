@@ -8,7 +8,7 @@ import * as db from './db';
  * PaisaDuniya Plus. Only the directly installed app sells it: Google Play requires its own billing for digital
  * subscriptions, so the Play build (no SMS) neither shows prices nor locks anything.
  */
-export interface PlanState { enabled: boolean; premiumUntil: number | null; plans: { id: string; label: string; amount: number }[] }
+export interface PlanState { offered?: boolean; enabled: boolean; premiumUntil: number | null; plans: { id: string; label: string; amount: number }[] }
 const NONE: PlanState = { enabled: false, premiumUntil: null, plans: [] };
 const Ctx = createContext<{ plan: PlanState; locked: boolean; refresh: () => Promise<PlanState> }>({ plan: NONE, locked: false, refresh: async () => NONE });
 
@@ -31,6 +31,7 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') refresh().catch(() => {}); });
     return () => sub.remove();
   }, [refresh]);
+  // Nothing is locked until it can actually be bought (`enabled`).
   const locked = plan.enabled && !(plan.premiumUntil && plan.premiumUntil > Date.now());
   return <Ctx.Provider value={{ plan, locked, refresh }}>{children}</Ctx.Provider>;
 }

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { PlusCard } from './Plus';
 import { Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -124,6 +125,8 @@ export function LuxeHome({ d, onBudgets, onSeeAll, onReports, onPlanner }: { d: 
           </Tap>
         ))}
       </Animated.View>
+
+      <PlusCard />
 
       {due.length ? (
         <Animated.View entering={enter(2)}>

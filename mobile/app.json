@@ -5,7 +5,7 @@
     "version": "0.7.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#080817",
+    "backgroundColor": "#0A0A0C",
     "android": {
       "package": "in.paisa.tracker",
       "adaptiveIcon": {

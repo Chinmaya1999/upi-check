@@ -148,7 +148,7 @@ function Root() {
   else body = <Main profile={profile} setProfile={updateProfile} signOut={signOut} />;
 
   return (
-    <View style={{ flex: 1, backgroundColor: splash ? '#101827' : colors.bg }}>
+    <View style={{ flex: 1, backgroundColor: splash ? '#0A0A0C' : colors.bg }}>
       <StatusBar style={splash || isDark ? 'light' : 'dark'} />
       {body}
     </View>

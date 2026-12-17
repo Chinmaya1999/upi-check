@@ -20,8 +20,8 @@ const side = (s: number): string => `${(ax - Math.cos(ang) * L * 0.45 + Math.cos
 const ARROW = `${(ax + Math.cos(ang) * L * 0.55).toFixed(2)},${(ay + Math.sin(ang) * L * 0.55).toFixed(2)} ${side(1)} ${side(-1)}`;
 
 /**
- * The PaisaDuniya mark: a deep-teal P (Paisa) holding a globe (Duniya), a mint orbit for money in motion, and an orange arrow,
- * on a white tile. `draw` (0→1) strokes the orbit on, `pop` (0→1) fades the arrow in. Pass static 1s for a finished logo.
+ * The PaisaDuniya mark: a gold P (Paisa) holding a globe (Duniya), a champagne orbit for money in motion, and an arrow,
+ * on a black tile. `draw` (0→1) strokes the orbit on, `pop` (0→1) fades the arrow in. Pass static 1s for a finished logo.
  */
 export function AppLogo({ size, draw, pop, tile = true }: { size: number; draw: SharedValue<number>; pop: SharedValue<number>; tile?: boolean }) {
   const orbit = useAnimatedProps(() => ({ strokeDashoffset: ORBIT_LEN * (1 - Math.min(1, draw.value * 1.1)) }));
@@ -29,21 +29,22 @@ export function AppLogo({ size, draw, pop, tile = true }: { size: number; draw: 
   return (
     <Svg width={size} height={size} viewBox={tile ? '-14 -14 128 128' : '0 0 100 100'}>
       <Defs>
-        <LinearGradient id="orb" x1="0" y1="0" x2="1" y2="0"><Stop offset="0" stopColor="#08B875" /><Stop offset="1" stopColor="#27DDA0" /></LinearGradient>
-        <LinearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#FFFFFF" /><Stop offset="1" stopColor="#E2F8EE" /></LinearGradient>
+        <LinearGradient id="orb" x1="0" y1="0" x2="1" y2="0"><Stop offset="0" stopColor="#C9A35B" /><Stop offset="1" stopColor="#FFF0C7" /></LinearGradient>
+        <LinearGradient id="gold" gradientUnits="userSpaceOnUse" x1="24" y1="10" x2="84" y2="95"><Stop offset="0" stopColor="#F3E2B3" /><Stop offset="0.5" stopColor="#D9B872" /><Stop offset="1" stopColor="#A27E3D" /></LinearGradient>
+        <LinearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#24211A" /><Stop offset="1" stopColor="#0A0A0C" /></LinearGradient>
       </Defs>
-      {tile ? <Rect x={-14} y={-14} width={128} height={128} rx={30} fill="url(#tile)" /> : null}
-      <G transform={`translate(${-SKEW * 50} 0) skewX(${-(Math.atan(SKEW) * 180) / Math.PI})`} fill="#064E4A">
+      {tile ? <Rect x={-14} y={-14} width={128} height={128} rx={30} fill="url(#tile)" stroke="#6E5A30" strokeWidth={1} /> : null}
+      <G transform={`translate(${-SKEW * 50} 0) skewX(${-(Math.atan(SKEW) * 180) / Math.PI})`} fill="url(#gold)">
         <Rect x={24} y={10} width={23} height={85} rx={5} />
         <Rect x={24} y={10} width={60} height={58} rx={29} />
       </G>
-      <G fill="none" stroke="#FFFFFF" strokeWidth={2.4} strokeLinecap="round">
+      <G fill="none" stroke="#15120B" strokeWidth={2.4} strokeLinecap="round">
         <Circle cx={55} cy={39} r={17} />
         <Ellipse cx={55} cy={39} rx={7.14} ry={17} />
         <Path d="M 38 39 H 72 M 55 22 V 56 M 40.7 30.5 H 69.3 M 40.7 47.5 H 69.3" />
       </G>
       <APath d={ORBIT_PATH} fill="none" stroke="url(#orb)" strokeWidth={4.6} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={`${ORBIT_LEN} ${ORBIT_LEN}`} animatedProps={orbit} />
-      <APoly points={ARROW} fill="#FFA114" animatedProps={arrow} />
+      <APoly points={ARROW} fill="#FFF0C7" animatedProps={arrow} />
     </Svg>
   );
 }

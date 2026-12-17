@@ -58,6 +58,8 @@ export function createBilling({ db, HttpError, send, readJson, limit, authUser, 
   const status = (userId: string) => {
     const row = db.prepare('SELECT MAX(ends_at) e FROM payments WHERE user_id = ? AND paid_at IS NOT NULL').get(userId) as { e: number | null };
     return {
+      // The admin's switch decides whether the app mentions Plus at all; `enabled` also needs the keys to sell it.
+      offered: getConfig().paidPlans,
       enabled: getConfig().paidPlans && !!APP_ID && !!SECRET,
       premiumUntil: row.e && row.e > Date.now() ? row.e : null,
       plans: Object.entries(PLANS).map(([id, p]) => ({ id, label: p.label, amount: p.amount })),

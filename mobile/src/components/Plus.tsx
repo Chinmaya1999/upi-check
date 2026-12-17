@@ -9,10 +9,44 @@ import * as api from '../data/api';
 import { Button, Card, Tap } from './ui';
 import { Field, Muted } from './form';
 
-const PERKS: [string, string][] = [
-  ['chatbubbles', 'Ask questions about your money'], ['trending-up', 'Month-end forecast'],
-  ['fitness', 'Financial health score'], ['document-text', 'Export and share reports'],
+const PERKS: [string, string, string][] = [
+  ['chatbubbles', 'Ask your money', 'Answers from your own transactions'],
+  ['trending-up', 'Month-end forecast', 'See where this month is heading'],
+  ['fitness', 'Financial health score', 'Saving, budget pace and steadiness'],
+  ['document-text', 'Report export', 'PDF and spreadsheet from the report builder'],
 ];
+const FREE = 'Tracking, budgets, goals, bills, debts, net worth and calendar';
+
+const until = (ms: number | null) => (ms && ms > Date.now() ? new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : null);
+
+/** The doorway to Plus on Home and Profile (direct app only). Gone when the admin switches paid plans off, except for people who already bought it. */
+export function PlusCard() {
+  const { colors, design } = useTheme();
+  const { plan } = usePlan();
+  const [open, setOpen] = useState(false);
+  const active = until(plan.premiumUntil);
+  // An older server does not say `offered`; show the card as before.
+  if (!active && (plan.offered === false || !plan.plans.length)) return null;
+  const from = Math.min(...plan.plans.map((p) => p.amount));
+  const sub = active ? `Active until ${active}` : plan.enabled ? `Unlock advanced features · from ₹${from}` : 'Advanced features · opening soon';
+  return (
+    <>
+      <Tap onPress={() => setOpen(true)} label="PaisaDuniya Plus">
+        <LinearGradient colors={design.hero.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 22, borderWidth: 1, borderColor: colors.brand }}>
+          <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="diamond" size={22} color="#fff" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: '#fff', fontSize: 16, fontWeight: '800' }}>PaisaDuniya Plus</Text>
+            <Text style={{ color: 'rgba(255,255,255,0.78)', fontSize: 12.5, marginTop: 2 }}>{sub}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color="#fff" />
+        </LinearGradient>
+      </Tap>
+      {open ? <PremiumScreen visible onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+}
 
 /** Shows `children` to Plus members (or when paid plans are off); everyone else sees what it is and how to get it. */
 export function Plus({ feature, children }: { feature: string; children: React.ReactNode }) {
@@ -37,7 +71,8 @@ export function PremiumScreen({ visible, onClose }: { visible: boolean; onClose:
   const [chosen, setChosen] = useState('yearly');
   const [phone, setPhone] = useState('');
   const [busy, setBusy] = useState(false);
-  const active = plan.premiumUntil && plan.premiumUntil > Date.now() ? new Date(plan.premiumUntil).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : null;
+  const active = until(plan.premiumUntil);
+  const monthly = plan.plans.find((p) => p.id === 'monthly')?.amount ?? 0;
 
   const pay = async () => {
     setBusy(true);
@@ -60,32 +95,58 @@ export function PremiumScreen({ visible, onClose }: { visible: boolean; onClose:
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: colors.bg }}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: space.lg, paddingTop: insets.top + space.lg, paddingBottom: insets.bottom + 48, gap: space.lg }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: space.lg, paddingBottom: insets.bottom + 48, gap: space.lg }}>
           <Tap onPress={onClose} label="Close"><Ionicons name="close" size={28} color={colors.text} /></Tap>
-          <LinearGradient colors={design.hero.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 28, padding: 24, gap: 12 }}>
-            <Text style={{ color: '#fff', fontSize: 28, fontWeight: '800' }}>PaisaDuniya Plus</Text>
-            {PERKS.map(([icon, text]) => (
-              <View key={text} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <Ionicons name={icon as never} size={18} color="#fff" /><Text style={{ color: '#fff', fontSize: 15 }}>{text}</Text>
+          <LinearGradient colors={design.hero.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 28, padding: 24, gap: 8, borderWidth: 1, borderColor: colors.brand }}>
+            <Ionicons name="diamond" size={34} color="#fff" />
+            <Text style={{ color: '#fff', fontSize: 28, fontWeight: '800', letterSpacing: -0.6 }}>PaisaDuniya Plus</Text>
+            <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 14, lineHeight: 20 }}>{active ? `Active until ${active}. Buying again adds time after that date.` : 'Understand your money, not just record it.'}</Text>
+          </LinearGradient>
+
+          <Card style={{ gap: space.lg }}>
+            {PERKS.map(([icon, title, text]) => (
+              <View key={title} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name={icon as never} size={20} color={colors.brand} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: colors.text, fontWeight: '800', fontSize: 15 }}>{title}</Text>
+                  <Muted>{text}</Muted>
+                </View>
               </View>
             ))}
-          </LinearGradient>
-          {active ? <Card><Text style={{ color: colors.text, fontWeight: '800' }}>Plus is active until {active}</Text><Muted>Buying again adds time after that date.</Muted></Card> : null}
+          </Card>
+          <Muted>Free for everyone: {FREE}.</Muted>
+
+          {plan.plans.map((p) => {
+            const on = chosen === p.id;
+            const saved = p.id === 'yearly' ? monthly * 12 - p.amount : 0;
+            return (
+              <Tap key={p.id} onPress={() => setChosen(p.id)} label={`${p.label}, ${p.amount} rupees`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 18, borderRadius: 20, backgroundColor: colors.card, borderWidth: 2, borderColor: on ? colors.brand : colors.border }}>
+                <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={22} color={on ? colors.brand : colors.textMuted} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: colors.text, fontWeight: '800' }}>{p.label}</Text>
+                  {saved > 0 ? <Text style={{ color: colors.income, fontSize: 12.5, fontWeight: '700', marginTop: 2 }}>Save ₹{saved} against monthly</Text> : null}
+                </View>
+                <Text style={{ color: colors.text, fontWeight: '800', fontSize: 22 }}>₹{p.amount}</Text>
+              </Tap>
+            );
+          })}
+
           {plan.enabled ? (
             <>
-              {plan.plans.map((p) => (
-                <Tap key={p.id} onPress={() => setChosen(p.id)} label={`${p.label}, ${p.amount} rupees`} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 18, borderRadius: 18, backgroundColor: colors.card, borderWidth: 2, borderColor: chosen === p.id ? colors.brand : colors.border }}>
-                  <Text style={{ color: colors.text, fontWeight: '700' }}>{p.label}</Text>
-                  <Text style={{ color: colors.text, fontWeight: '800', fontSize: 20 }}>₹{p.amount}</Text>
-                </Tap>
-              ))}
               <Field label="Mobile number (if not in your profile)" value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={14} />
               <Button title={busy ? 'Please wait…' : 'Pay securely with Cashfree'} onPress={pay} disabled={busy} />
               <Button title="I've paid — check now" variant="ghost" onPress={check} disabled={busy} />
               <Muted>A one-time payment. It does not renew by itself.</Muted>
             </>
-          ) : <Muted>Plus isn't on sale right now.</Muted>}
+          ) : (
+            <>
+              <Button title="Payments open soon" onPress={() => {}} disabled />
+              <Muted>Buying isn't open yet, so nothing is locked: you can use these features free for now.</Muted>
+            </>
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
     </Modal>

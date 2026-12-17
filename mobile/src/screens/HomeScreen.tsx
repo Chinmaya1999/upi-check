@@ -21,6 +21,7 @@ import { TransactionRow } from '../components/TransactionRow';
 import type { Profile } from '../data/session';
 import type { Page } from './PlannerScreen';
 import { LuxeHome } from '../components/Luxe';
+import { PlusCard } from '../components/Plus';
 import { FestivalBanner, FestivalOverlay } from '../components/Festival';
 
 const greeting = () => {
@@ -80,6 +81,9 @@ export function HomeScreen({ profile, onAdd, onSeeAll, onProfile, onBudgets, onR
           </Text>
         </View>
       ) : null}
+
+      {/* The luxe layout places its own, under the quick actions. */}
+      {ready && !error && (design.home !== 'luxe' || txns.length === 0) ? <PlusCard /> : null}
 
       {!ready ? (
         <View style={{ gap: space.lg }}>
