@@ -184,7 +184,8 @@ export function createAdmin(ctx: Ctx) {
     return { total, transactions: rows.map(shapeTxn) };
   }
 
-  const CONFIG_TYPES: Record<string, 'boolean' | 'string'> = {
+  const CONFIG_TYPES: Record<string, 'boolean' | 'string' | 'number'> = {
+    plusMonthlyPrice: 'number', plusYearlyPrice: 'number',
     registrationsOpen: 'boolean', syncEnabled: 'boolean', maintenanceMode: 'boolean', paidPlans: 'boolean',
     maintenanceMessage: 'string', announcement: 'string', minAppVersion: 'string', uiDesign: 'string', uiMotion: 'string', festival: 'string', festivalUntil: 'string',
   };
@@ -417,6 +418,7 @@ export function createAdmin(ctx: Ctx) {
         const type = CONFIG_TYPES[k];
         if (!type) throw new HttpError(400, `Unknown setting: ${k}`);
         if (typeof v !== type) throw new HttpError(400, `${k} must be a ${type}`);
+        if (type === 'number' && !(Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 100_000)) throw new HttpError(400, 'A price must be a whole number of rupees from 1 to 1,00,000');
         if (k === 'uiDesign' && !DESIGNS.some((d) => d.id === v)) throw new HttpError(400, 'Unknown design');
         if (k === 'uiMotion' && v !== '' && !(v as string in MOTIONS)) throw new HttpError(400, 'Unknown animation style');
         if (k === 'festival' && v !== '' && !FESTIVALS.some((f) => f.id === v)) throw new HttpError(400, 'Unknown festival');

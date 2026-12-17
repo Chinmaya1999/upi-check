@@ -64,3 +64,20 @@ test('Plus is granted once, only after Cashfree reports the full amount paid', a
   assert.ok(paid > Date.now() + 27 * 86_400_000);
   assert.equal((await call('POST', '/billing/check')).b.premiumUntil, paid);
 });
+
+test('a plan that has run out is reported as expired, and can be bought again', async () => {
+  const ended = Date.now() - 86_400_000;
+  const db = new DatabaseSync(DB); db.prepare('UPDATE payments SET ends_at = ? WHERE paid_at IS NOT NULL').run(ended); db.close();
+  const plan = (await call('GET', '/billing/plan')).b;
+  assert.equal(plan.premiumUntil, null);
+  assert.equal(plan.expiredAt, ended);
+  assert.equal((await call('POST', '/billing/start', { plan: 'yearly', phone: '9876543210' })).s, 200);
+});
+
+test('a price changed in the admin panel is what the app shows and what is charged', async () => {
+  const db = new DatabaseSync(DB); db.prepare("INSERT OR REPLACE INTO app_config VALUES ('plusMonthlyPrice', '79')").run(); db.close();
+  assert.equal((await call('GET', '/billing/plan')).b.plans.find((p) => p.id === 'monthly').amount, 79);
+  const before = links.size;
+  assert.equal((await call('POST', '/billing/start', { plan: 'monthly', phone: '9876543210' })).s, 200);
+  assert.equal([...links.values()][before].order_amount, 79);
+});

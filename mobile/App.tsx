@@ -16,6 +16,8 @@ import { SplashScreen } from './src/screens/SplashScreen';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { PlanProvider, usePlan } from './src/data/plan';
+import { PlusNav, type PlusFeature } from './src/components/Plus';
+import { ReportsScreen } from './src/screens/ReportsScreen';
 import { PlannerScreen, type Page as PlanPage } from './src/screens/PlannerScreen';
 import { ToolsScreen } from './src/screens/ToolsScreen';
 import { TransactionsScreen } from './src/screens/TransactionsScreen';
@@ -42,6 +44,8 @@ function Main({ profile, setProfile, signOut }: { profile: Profile; setProfile: 
   const [intro, setIntro] = useState<'check' | 'show' | 'hide'>('check');
   const [history, setHistory] = useState(false);
   const [planner, setPlanner] = useState<PlanPage | null>(null);
+  const [report, setReport] = useState(false);
+  const openPlus = useCallback((f: PlusFeature) => (f === 'report' ? setReport(true) : setPlanner(f)), []);
   // Signed in now: load this account's Plus status.
   const { refresh: refreshPlan } = usePlan();
   useEffect(() => { refreshPlan().catch(() => {}); }, [refreshPlan]);
@@ -68,6 +72,7 @@ function Main({ profile, setProfile, signOut }: { profile: Profile; setProfile: 
   if (intro === 'check') return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   if (intro === 'show') return <HistoryIntro onFinish={(open) => { setIntro('hide'); if (open) setHistory(true); }} />;
   return (
+    <PlusNav.Provider value={openPlus}>
     <Animated.View style={[{ flex: 1, backgroundColor: colors.bg }, fadeS]}>
       <NavigationContainer theme={{ ...(isDark ? DarkTheme : DefaultTheme), colors: { ...(isDark ? DarkTheme : DefaultTheme).colors, background: colors.bg, card: colors.card, text: colors.text, border: colors.border, primary: colors.brand } }}>
         <Tab.Navigator tabBar={(p) => <TabBar {...p} />} screenOptions={{ headerShown: false, animation: 'shift' }}>
@@ -83,7 +88,9 @@ function Main({ profile, setProfile, signOut }: { profile: Profile; setProfile: 
       <AddTransactionModal visible={adding} onClose={() => setAdding(false)} />
       <HistoryScreen visible={history} onClose={() => setHistory(false)} />
       <PlannerScreen start={planner} onClose={() => setPlanner(null)} />
+      <ReportsScreen visible={report} onClose={() => setReport(false)} />
     </Animated.View>
+    </PlusNav.Provider>
   );
 }
 

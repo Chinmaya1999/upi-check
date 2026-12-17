@@ -8,8 +8,8 @@ import type { DatabaseSync } from 'node:sqlite';
  * One-off purchases: nothing renews by itself.
  */
 export const PLANS = {
-  monthly: { label: 'Plus · 1 month', amount: 49, months: 1 },
-  yearly: { label: 'Plus · 1 year', amount: 499, months: 12 },
+  monthly: { label: 'Plus · 1 month', price: 'plusMonthlyPrice', months: 1 },
+  yearly: { label: 'Plus · 1 year', price: 'plusYearlyPrice', months: 12 },
 } as const;
 type PlanId = keyof typeof PLANS;
 
@@ -28,7 +28,7 @@ interface Deps {
   readJson: (req: http.IncomingMessage) => Promise<any>;
   limit: (key: string, max?: number, windowMs?: number) => void;
   authUser: (req: http.IncomingMessage) => { id: string };
-  getConfig: () => { paidPlans: boolean };
+  getConfig: () => { paidPlans: boolean; plusMonthlyPrice: number; plusYearlyPrice: number };
 }
 
 export function createBilling({ db, HttpError, send, readJson, limit, authUser, getConfig }: Deps) {
@@ -59,6 +59,9 @@ export function createBilling({ db, HttpError, send, readJson, limit, authUser, 
     return data;
   };
 
+  /** Rupees, as set in the admin panel. A payment keeps the price it was started at. */
+  const priceOf = (plan: PlanId) => getConfig()[PLANS[plan].price];
+
   const status = (userId: string) => {
     const row = db.prepare('SELECT MAX(ends_at) e FROM payments WHERE user_id = ? AND paid_at IS NOT NULL').get(userId) as { e: number | null };
     return {
@@ -66,7 +69,9 @@ export function createBilling({ db, HttpError, send, readJson, limit, authUser, 
       offered: getConfig().paidPlans,
       enabled: getConfig().paidPlans && !!APP_ID && !!SECRET,
       premiumUntil: row.e && row.e > Date.now() ? row.e : null,
-      plans: Object.entries(PLANS).map(([id, p]) => ({ id, label: p.label, amount: p.amount })),
+      // When a plan has run out, so the app can offer to renew it.
+      expiredAt: row.e && row.e <= Date.now() ? row.e : null,
+      plans: Object.entries(PLANS).map(([id, p]) => ({ id, label: p.label, amount: priceOf(id as PlanId) })),
     };
   };
 
@@ -149,14 +154,15 @@ export function createBilling({ db, HttpError, send, readJson, limit, authUser, 
       if (!/^[6-9]\d{9}$/.test(phone)) throw new HttpError(400, 'Enter a 10-digit mobile number for the payment');
       limit(`billnew:${u.id}`, 10, 86_400_000); // unpaid links are all re-checked later, so keep their number small
       const linkId = `pd_${crypto.randomBytes(12).toString('hex')}`;
+      const amount = priceOf(plan);
       const order = await cashfree('POST', '/orders', {
-        order_id: linkId, order_amount: PLANS[plan].amount, order_currency: 'INR', order_note: `PaisaDuniya ${PLANS[plan].label}`,
+        order_id: linkId, order_amount: amount, order_currency: 'INR', order_note: `PaisaDuniya ${PLANS[plan].label}`,
         customer_details: { customer_id: u.id, customer_phone: phone, customer_name: me.name, ...(me.email ? { customer_email: me.email } : {}) },
         order_meta: { return_url: `${PUBLIC_URL}/pay/${linkId}/done` },
       });
       if (!order.payment_session_id) throw new HttpError(502, 'The payment could not be started. Please try again later.');
       const page = `${PUBLIC_URL}/pay/${linkId}`;
-      db.prepare('INSERT INTO payments (link_id, user_id, plan, amount, link_url, session_id, created_at) VALUES (?,?,?,?,?,?,?)').run(linkId, u.id, plan, PLANS[plan].amount, page, order.payment_session_id, Date.now());
+      db.prepare('INSERT INTO payments (link_id, user_id, plan, amount, link_url, session_id, created_at) VALUES (?,?,?,?,?,?,?)').run(linkId, u.id, plan, amount, page, order.payment_session_id, Date.now());
       send(res, 200, { url: page });
       return true;
     }

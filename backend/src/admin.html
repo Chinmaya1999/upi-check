@@ -136,6 +136,7 @@
   #toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:var(--ink); color:var(--bg); padding:11px 18px; border-radius:12px; z-index:90; display:none; max-width:90vw; box-shadow:0 12px 30px rgba(0,0,0,.3); font-weight:500; } #toast.err { background:var(--bad); color:#fff; }
   dialog { border:1px solid var(--line); border-radius:18px; background:var(--card); color:var(--ink); padding:0; width:min(780px,94vw); max-height:90vh; box-shadow:0 30px 80px rgba(0,0,0,.4); }
   dialog::backdrop { background:rgba(8,9,22,.6); backdrop-filter:blur(3px); } .dlg { padding:24px; overflow:auto; max-height:88vh; } .dlg h2 { display:block !important; margin:0 0 4px; font-size:20px; }
+  .dlgx { position:sticky; top:0; float:right; z-index:2; background:var(--card); }
   .actions { display:flex; gap:8px; flex-wrap:wrap; margin:16px 0; }
   .kv { display:grid; grid-template-columns:140px 1fr; gap:6px 14px; margin:14px 0; } .kv dt { color:var(--muted); } .kv dd { margin:0; word-break:break-all; }
   .secret { background:var(--warn-bg); color:var(--warn); border-radius:10px; padding:12px; margin:12px 0; } .empty { padding:36px; text-align:center; color:var(--muted); }
@@ -226,7 +227,11 @@ function confirmDlg(title, text, label, danger) {
     d.showModal();
   });
 }
-const openDlg = (...nodes) => { $('#dlgBody').replaceChildren(...nodes); const d = $('#dlg'); if (!d.open) d.showModal(); };
+const openDlg = (...nodes) => {
+  // Stays in view while a long dialog scrolls.
+  const x = h('button', { class: 'btn sm dlgx', 'aria-label': 'Close', onclick: () => $('#dlg').close() }, '✕ Close');
+  $('#dlgBody').replaceChildren(x, ...nodes); const d = $('#dlg'); if (!d.open) d.showModal();
+};
 
 // ───────── icons (static trusted paths, built with createElementNS) ─────────
 const ICONS = {
@@ -831,6 +836,14 @@ async function viewControls(main) {
     const input = area ? h('textarea', { rows: 3, maxlength: 500 }, c[key]) : h('input', { type: 'text', value: c[key], maxlength: 500, style: 'width:100%' });
     return h('div', { class: 'field' }, h('label', {}, title), input, h('small', {}, sub), h('button', { class: 'btn sm primary', style: 'margin-top:8px', onclick: () => save({ [key]: input.value }) }, 'Save'));
   };
+  const price = (key, title) => {
+    const input = h('input', { type: 'number', min: 1, max: 100000, step: 1, value: c[key], 'aria-label': title, style: 'width:140px' });
+    return h('div', { class: 'field' }, h('label', {}, title), input, h('button', { class: 'btn sm primary', style: 'margin-left:8px', onclick: async () => {
+      const rupees = Number(input.value);
+      if (!(await confirmDlg('Change the price?', title + ' becomes ₹' + rupees + ' for every new purchase. Payments already made are not affected.', 'Change price'))) return;
+      save({ [key]: rupees }, 'Price saved');
+    } }, 'Save'));
+  };
   main.replaceChildren(h('h2', { style: 'margin-top:0' }, 'App controls'), h('p', { class: 'muted' }, 'These apply to the live app immediately.'),
     h('div', { class: 'cols', style: 'margin-top:0' },
       h('div', { class: 'card' }, h('h3', {}, 'Feature switches'),
@@ -838,6 +851,7 @@ async function viewControls(main) {
         toggle('syncEnabled', 'Cloud sync', 'Turn off to pause transaction uploads from all devices.'),
         toggle('paidPlans', 'Paid plans (Plus)', 'Sells PaisaDuniya Plus through Cashfree in the direct APK. Ask, forecast, health score and report export then need Plus.', true),
         toggle('maintenanceMode', 'Maintenance mode', 'Blocks login, sign-up and sync for every user (503) until turned off.', true)),
+      h('div', { class: 'card' }, h('h3', {}, 'Plus prices (₹)'), price('plusMonthlyPrice', 'Plus · 1 month'), price('plusYearlyPrice', 'Plus · 1 year')),
       h('div', { class: 'card' }, h('h3', {}, 'Messages'),
         text('maintenanceMessage', 'Maintenance message', 'Shown to users while maintenance mode is on.', true),
         text('announcement', 'Announcement', 'Served to the app at GET /config. Leave empty for none.', true),

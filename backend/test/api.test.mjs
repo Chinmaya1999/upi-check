@@ -244,6 +244,8 @@ test('festival themes: admin goes live, app config serves it, end date + validat
   assert.ok(list.b.festivals.length >= 12 && list.b.live === null);
   assert.equal((await call('PUT', '/admin/api/config', { festival: 'not-real' }, A)).s, 400);
   assert.equal((await call('PUT', '/admin/api/config', { festivalUntil: '12/11/2026' }, A)).s, 400);
+  for (const bad of [0, -1, 49.5, '79', 200000]) assert.equal((await call('PUT', '/admin/api/config', { plusMonthlyPrice: bad }, A)).s, 400);
+  assert.equal((await call('PUT', '/admin/api/config', { plusYearlyPrice: 599 }, A)).s, 200);
   assert.equal((await call('PUT', '/admin/api/config', { festival: 'diwali', festivalUntil: '2099-01-01' }, A)).s, 200);
   const cfg = (await call('GET', '/config')).b.festival;
   assert.equal(cfg.id, 'diwali'); assert.equal(cfg.gradient.length, 3); assert.ok(cfg.particles.length > 0);
