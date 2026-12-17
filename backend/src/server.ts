@@ -245,7 +245,7 @@ function authUser(req: http.IncomingMessage) {
 }
 
 // Admin-controlled runtime settings (see admin.ts). Read per request: one tiny indexed lookup.
-const CONFIG_DEFAULTS = { registrationsOpen: true, syncEnabled: true, maintenanceMode: false, maintenanceMessage: '', announcement: '', minAppVersion: '', uiDesign: 'violet', uiMotion: '', festival: '', festivalUntil: '', paidPlans: false };
+const CONFIG_DEFAULTS = { registrationsOpen: true, syncEnabled: true, maintenanceMode: false, maintenanceMessage: '', announcement: '', minAppVersion: '', uiDesign: 'onyx', uiMotion: '', festival: '', festivalUntil: '', paidPlans: false };
 type AppConfig = typeof CONFIG_DEFAULTS;
 function getConfig(): AppConfig {
   const out: Record<string, unknown> = { ...CONFIG_DEFAULTS };

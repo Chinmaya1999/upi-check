@@ -109,13 +109,13 @@ export function BudgetsScreen() {
         <Text style={{ color: colors.text, fontWeight: '600', fontSize: 15 }}>{title}</Text>
         <Text style={{ color: colors.textMuted, fontSize: 12.5, marginTop: 1 }}>{sub}</Text>
       </View>
-      <Switch value={prefs[key]} trackColor={{ true: colors.brand }} accessibilityLabel={title} onValueChange={(v) => setPrefs({ [key]: v })} />
+      <Switch value={prefs[key]} trackColor={{ true: colors.brand }} thumbColor="#FFFFFF" accessibilityLabel={title} onValueChange={(v) => setPrefs({ [key]: v })} />
     </View>
   );
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: colors.bg }}>
-    <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1 }} contentContainerStyle={{ paddingTop: insets.top + space.md, paddingBottom: 130, paddingHorizontal: space.lg, gap: space.lg }}>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
+    <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1 }} contentContainerStyle={{ paddingTop: space.md, paddingBottom: 130, paddingHorizontal: space.lg, gap: space.lg }}>
       <View>
         <Text style={{ color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.8 }}>Budgets</Text>
         <Text style={{ color: colors.textMuted, marginTop: 2 }}>Set limits. We’ll buzz you the moment you cross one.</Text>

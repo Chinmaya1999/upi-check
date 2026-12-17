@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { ScrollView, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { radius, useTheme } from '../theme';
 import { Tap } from './ui';
@@ -14,14 +14,21 @@ export function Field({ label, style, ...props }: TextInputProps & { label: stri
 /** One-of-many pills that scroll sideways. */
 export function Chips<T extends string | number | null>({ options, value, onChange }: { options: readonly (readonly [T, string])[]; value: T; onChange: (v: T) => void }) {
   const { colors } = useTheme();
+  // Keep the chosen pill on screen, including when another screen picked it.
+  const row = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const at = useRef(new Map<T, number>());
+  const show = () => { const x = at.current.get(value); if (x !== undefined) row.current?.scrollTo({ x: Math.max(0, x - 80), animated: false }); };
+  useEffect(show, [value]);
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
+    <ScrollView ref={row} horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
       {options.map(([id, label]) => {
         const on = id === value;
         return (
-          <Tap key={String(id)} onPress={() => onChange(id)} label={label} style={{ paddingHorizontal: 14, height: 34, borderRadius: 17, justifyContent: 'center', backgroundColor: on ? colors.brand : colors.cardAlt }}>
+          <View key={String(id)} onLayout={(e) => { at.current.set(id, e.nativeEvent.layout.x); if (on) show(); }}>
+          <Tap onPress={() => onChange(id)} label={label} style={{ paddingHorizontal: 14, height: 34, borderRadius: 17, justifyContent: 'center', backgroundColor: on ? colors.brand : colors.cardAlt }}>
             <Text style={{ color: on ? colors.onBrand : colors.text, fontWeight: '700', fontSize: 13 }}>{label}</Text>
           </Tap>
+          </View>
         );
       })}
     </ScrollView>

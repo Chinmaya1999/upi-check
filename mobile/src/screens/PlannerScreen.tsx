@@ -14,20 +14,22 @@ import { Plus } from '../components/Plus';
 import { Chips, Line, Muted, rupees } from '../components/form';
 import { AskMoney, Bills, Debts, MoneySnapshot, NetWorth } from './PlannerExtras';
 
-type Page = 'overview' | 'ask' | 'calendar' | 'goals' | 'recurring' | 'debts' | 'worth';
+export type Page = 'overview' | 'ask' | 'calendar' | 'goals' | 'recurring' | 'debts' | 'worth';
 const PAGES = [['overview', 'Overview'], ['ask', 'Ask'], ['calendar', 'Calendar'], ['goals', 'Goals'], ['recurring', 'Bills'], ['debts', 'Debts'], ['worth', 'Net worth']] as const;
 
 /** Money planner: health score and forecast, calendar, savings goals and monthly payments. */
-export function PlannerScreen({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+export function PlannerScreen({ start, onClose }: { start: Page | null; onClose: () => void }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { txns, now } = useStore();
   const [page, setPage] = useState<Page>('overview');
+  // Each way in names the page to show first.
+  React.useEffect(() => { if (start) setPage(start); }, [start]);
   const [open, setOpen] = useState<Transaction | null>(null);
   const recurring = useMemo(() => recurringPayments(txns, now), [txns, now]);
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+    <Modal visible={start !== null} animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top + space.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: space.lg, paddingBottom: space.sm }}>
           <Tap onPress={onClose} label="Close"><Ionicons name="close" size={26} color={colors.text} /></Tap>
@@ -140,8 +142,8 @@ function Calendar({ recurring, onOpen }: { recurring: Recurring[]; onOpen: (t: T
                 <Tap onPress={() => setDay(d.dayKey)} label={`${dayLabel(d.dayKey)}, spent ${formatINR(d.expensePaise)}`}
                   style={{ height: 52, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? colors.brand : 'transparent', borderWidth: due.has(d.dayKey) || d.dayKey === today ? 1 : 0, borderColor: due.has(d.dayKey) ? colors.warning : colors.brand }}>
                   <Text style={{ color: on ? colors.onBrand : colors.text, fontWeight: '700', fontSize: 13 }}>{Number(d.dayKey.slice(8))}</Text>
-                  <Text numberOfLines={1} style={{ color: on ? colors.onBrand : colors.expense, fontSize: 9.5 }}>{d.expensePaise ? short(d.expensePaise) : ' '}</Text>
-                  <Text numberOfLines={1} style={{ color: on ? colors.onBrand : colors.income, fontSize: 9.5 }}>{d.incomePaise ? `+${short(d.incomePaise)}` : ' '}</Text>
+                  <Text numberOfLines={1} style={{ alignSelf: 'stretch', textAlign: 'center', color: on ? colors.onBrand : colors.expense, fontSize: 9.5 }}>{d.expensePaise ? short(d.expensePaise) : ' '}</Text>
+                  <Text numberOfLines={1} style={{ alignSelf: 'stretch', textAlign: 'center', color: on ? colors.onBrand : colors.income, fontSize: 9.5 }}>{d.incomePaise ? `+${short(d.incomePaise)}` : ' '}</Text>
                 </Tap>
               </View>
             );

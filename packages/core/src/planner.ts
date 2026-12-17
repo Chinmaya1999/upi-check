@@ -67,6 +67,8 @@ export function recurringPayments(txns: Transaction[], now: Date, direction: 'de
       while (start > 0 && gaps[start - 1]! >= 25 && gaps[start - 1]! <= 35) start--;
       const run = c.slice(start);
       if (run.length < 3) continue;
+      // A shop visited all the time can have one price that happens to repeat monthly; that is not a bill.
+      if (list.filter((t) => t.dayKey >= run[0]!.dayKey).length > run.length * 2) continue;
       const last = run[run.length - 1]!;
       const nextDay = nextMonthly(run.map((t) => t.dayKey));
       if (addDays(nextDay, 10) < today) continue;

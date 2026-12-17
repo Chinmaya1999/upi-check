@@ -24,6 +24,15 @@ export function paletteFor(d: ResolvedDesign, isDark: boolean): Palette {
   };
 }
 
+/** Lighten (amt > 0) or darken (amt < 0) a #RRGGBB colour. */
+export function shade(hex: string, amt: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  const mix = (c: number) => Math.round(amt < 0 ? c * (1 + amt) : c + (255 - c) * amt);
+  return '#' + [n >> 16, (n >> 8) & 255, n & 255].map((c) => mix(c).toString(16).padStart(2, '0')).join('');
+}
+/** Three stops for primary buttons and the centre Add button. */
+export const brandGradient = (brand: string) => [shade(brand, -0.18), brand, shade(brand, 0.35)] as const;
+
 const BASE_SPACE = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
 /** Mutable on purpose, like `radius`: the design's density (compact / cozy / roomy) rescales it. */
 export const space = { ...BASE_SPACE };

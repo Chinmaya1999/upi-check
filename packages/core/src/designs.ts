@@ -10,7 +10,7 @@ export type MotionName = 'smooth' | 'bouncy' | 'snappy' | 'calm' | 'off';
 export type CardStyle = 'elevated' | 'outlined' | 'flat' | 'brutal';
 export type TabBarStyle = 'floating' | 'docked' | 'pill' | 'icons' | 'underline' | 'center';
 /** How the Home screen is composed (not just coloured): the structure of the page itself. */
-export type HomeLayout = 'classic' | 'bento' | 'minimal' | 'compact' | 'focus' | 'deck' | 'timeline' | 'command' | 'gullak';
+export type HomeLayout = 'classic' | 'bento' | 'minimal' | 'compact' | 'focus' | 'deck' | 'timeline' | 'command' | 'gullak' | 'luxe';
 /** The big "You spent today" banner: gradient card, flat colour card, bare poster type, or a payment-card look. */
 export type HeroStyle = 'gradient' | 'solid' | 'poster' | 'card';
 /** Transaction lists: one grouped card, a separate card per row, or plain rows with hairlines. */
@@ -285,18 +285,27 @@ const STRUCTURAL: BaseDesign[] = [
     shape: { card: 26, control: 18, tab: 30 }, cardStyle: 'flat', tabBar: 'pill', motion: 'smooth',
     home: 'gullak', heroStyle: 'solid', rows: 'cards', density: 'cozy',
   },
+  {
+    id: 'onyx', name: 'Onyx Gold', tagline: 'The PaisaDuniya signature: black, champagne gold and a metal money card. Every tool one tap away.',
+    brand: '#D9B872', brandLight: '#8A6A24', ...status, income: '#3CCB8F', expense: '#F2766B',
+    dark: { bg: '#0A0A0C', card: '#141418', cardAlt: '#1D1D23', text: '#F5F1E8', textMuted: '#96928A', border: '#26262D', skeleton: '#1A1A20', shadow: '#000000' },
+    light: { bg: '#F7F4EE', card: '#FFFFFF', cardAlt: '#EFE9DD', text: '#17150F', textMuted: '#746E62', border: '#E7E0D0', skeleton: '#ECE5D6', shadow: '#3A2E10' },
+    hero: { colors: ['#15151A', '#24221D', '#3A3122'], orbs: ['rgba(217,184,114,0.22)', 'rgba(217,184,114,0.10)', 'rgba(255,255,255,0.06)'] },
+    shape: { card: 24, control: 16, tab: 26 }, cardStyle: 'outlined', tabBar: 'center', motion: 'smooth', pillButtons: true,
+    home: 'luxe', heroStyle: 'card', rows: 'grouped', density: 'cozy',
+  },
 ];
 
 export const DESIGNS: Design[] = [...BASE, ...STRUCTURAL].map((d) => ({ ...LAYOUT_DEFAULT, ...d }));
 
-export const DEFAULT_DESIGN_ID = 'violet';
+export const DEFAULT_DESIGN_ID = 'onyx';
 export const designIds = () => DESIGNS.map((d) => d.id);
 
 /** What the API sends to phones: the chosen design with an optional admin override of its animation feel. */
 export interface ResolvedDesign extends Design { motionSpec: MotionSpec }
 
 export function resolveDesign(id?: string | null, motionOverride?: string | null): ResolvedDesign {
-  const base = DESIGNS.find((d) => d.id === id) ?? DESIGNS[0]!;
+  const base = DESIGNS.find((d) => d.id === id) ?? DESIGNS.find((d) => d.id === DEFAULT_DESIGN_ID)!;
   const motion = (motionOverride && motionOverride in MOTIONS ? motionOverride : base.motion) as MotionName;
   return { ...base, motion, motionSpec: MOTIONS[motion] };
 }

@@ -19,6 +19,8 @@ import { QuickActions, SafeToSpend, TodayStrip, TopCategories } from '../compone
 import { Gullak } from '../components/Gullak';
 import { TransactionRow } from '../components/TransactionRow';
 import type { Profile } from '../data/session';
+import type { Page } from './PlannerScreen';
+import { LuxeHome } from '../components/Luxe';
 import { FestivalBanner, FestivalOverlay } from '../components/Festival';
 
 const greeting = () => {
@@ -28,7 +30,7 @@ const greeting = () => {
 /** "chinmaya kumar" -> "Chinmaya Kumar" (first letter of every word upper-case). */
 const capitalize = (s: string) => s.trim().replace(/(^|\s)(\S)/g, (_, sp, c) => sp + c.toUpperCase());
 
-type HomeActions = { onAdd: () => void; onSeeAll: () => void; onBudgets: () => void; onReports: () => void; onPlanner: () => void };
+type HomeActions = { onAdd: () => void; onSeeAll: () => void; onBudgets: () => void; onReports: () => void; onPlanner: (page?: Page) => void };
 
 export function HomeScreen({ profile, onAdd, onSeeAll, onProfile, onBudgets, onReports, onPlanner }: { profile: Profile; onProfile: () => void } & HomeActions) {
   const { colors, motion, festival, design } = useTheme();
@@ -193,6 +195,8 @@ function HomeBody({ d, onAdd, onSeeAll, onBudgets, onReports, onPlanner, enter, 
   );
 
   // ── Bento: a mosaic of tiles with different sizes; the month tile is filled with the accent colour.
+  if (design.home === 'luxe') return <LuxeHome d={d} onBudgets={onBudgets} onSeeAll={onSeeAll} onReports={onReports} onPlanner={onPlanner} />;
+
   if (design.home === 'bento') {
     const on = contrastOn(colors.brand);
     return (

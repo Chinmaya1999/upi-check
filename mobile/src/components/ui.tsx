@@ -5,7 +5,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
-import { radius, space, useTheme } from '../theme';
+import { brandGradient, radius, space, useTheme } from '../theme';
 
 export function Card({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   const { colors, isDark, design } = useTheme();
@@ -51,8 +51,11 @@ export function Tap({ children, onPress, style, label, disabled }: {
   const { motion } = useTheme();
   const s = useSharedValue(1);
   const a = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
+  // How the button sits in its parent has to go on the outer Pressable; on the inner view alone it does nothing.
+  const { flex, flexGrow, alignSelf } = StyleSheet.flatten(style) ?? {};
   return (
     <Pressable
+      style={{ flex, flexGrow, alignSelf }}
       accessibilityRole="button" accessibilityLabel={label} disabled={disabled}
       onPressIn={() => { s.value = withSpring(motion.tapScale, { damping: motion.damping + 2, stiffness: motion.stiffness + 80 }); }}
       onPressOut={() => { s.value = withSpring(1, { damping: motion.damping, stiffness: motion.stiffness }); }}
@@ -76,7 +79,7 @@ export function Button({ title, onPress, variant = 'primary', disabled }: {
       backgroundColor: primary && !pill ? colors.brand : 'transparent', borderWidth: primary ? 0 : 1, borderColor: colors.border,
       ...(primary && pill ? { shadowColor: colors.brand, shadowOpacity: 0.45, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 8 } : null),
     }}>
-      {primary && pill ? <LinearGradient colors={['#6A22E0', colors.brand, '#B58AFF']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} /> : null}
+      {primary && pill ? <LinearGradient colors={brandGradient(colors.brand)} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} /> : null}
       {label}
     </Tap>
   );

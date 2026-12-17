@@ -16,7 +16,8 @@ import { SplashScreen } from './src/screens/SplashScreen';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { PlanProvider, usePlan } from './src/data/plan';
-import { PlannerScreen } from './src/screens/PlannerScreen';
+import { PlannerScreen, type Page as PlanPage } from './src/screens/PlannerScreen';
+import { ToolsScreen } from './src/screens/ToolsScreen';
 import { TransactionsScreen } from './src/screens/TransactionsScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
 import { DailyScreen } from './src/screens/DailyScreen';
@@ -40,7 +41,7 @@ function Main({ profile, setProfile, signOut }: { profile: Profile; setProfile: 
   // First launch after install: analyse the whole SMS history and show it. Existing users (already have data) skip it.
   const [intro, setIntro] = useState<'check' | 'show' | 'hide'>('check');
   const [history, setHistory] = useState(false);
-  const [planner, setPlanner] = useState(false);
+  const [planner, setPlanner] = useState<PlanPage | null>(null);
   // Signed in now: load this account's Plus status.
   const { refresh: refreshPlan } = usePlan();
   useEffect(() => { refreshPlan().catch(() => {}); }, [refreshPlan]);
@@ -70,17 +71,18 @@ function Main({ profile, setProfile, signOut }: { profile: Profile; setProfile: 
     <Animated.View style={[{ flex: 1, backgroundColor: colors.bg }, fadeS]}>
       <NavigationContainer theme={{ ...(isDark ? DarkTheme : DefaultTheme), colors: { ...(isDark ? DarkTheme : DefaultTheme).colors, background: colors.bg, card: colors.card, text: colors.text, border: colors.border, primary: colors.brand } }}>
         <Tab.Navigator tabBar={(p) => <TabBar {...p} />} screenOptions={{ headerShown: false, animation: 'shift' }}>
-          <Tab.Screen name="Home">{({ navigation }) => <HomeScreen profile={profile} onAdd={() => setAdding(true)} onSeeAll={() => navigation.navigate('Transactions')} onProfile={() => navigation.navigate('Profile')} onBudgets={() => navigation.navigate('Budgets')} onReports={() => navigation.navigate('Analytics')} onPlanner={() => setPlanner(true)} />}</Tab.Screen>
+          <Tab.Screen name="Home">{({ navigation }) => <HomeScreen profile={profile} onAdd={() => setAdding(true)} onSeeAll={() => navigation.navigate('Transactions')} onProfile={() => navigation.navigate('Profile')} onBudgets={() => navigation.navigate('Budgets')} onReports={() => navigation.navigate('Analytics')} onPlanner={(page) => setPlanner(page ?? 'overview')} />}</Tab.Screen>
           <Tab.Screen name="Transactions" component={TransactionsScreen} />
           <Tab.Screen name="Add" component={EmptyScreen} listeners={{ tabPress: (e) => { e.preventDefault(); setAdding(true); } }} />
           <Tab.Screen name="Analytics">{() => <DailyScreen onHistory={() => setHistory(true)} />}</Tab.Screen>
-          <Tab.Screen name="Profile">{({ navigation }) => <ProfileScreen profile={profile} onProfile={setProfile} onSignOut={signOut} onBudgets={() => navigation.navigate('Budgets')} onPlanner={() => setPlanner(true)} />}</Tab.Screen>
+          <Tab.Screen name="Tools">{({ navigation }) => <ToolsScreen onPlanner={setPlanner} onBudgets={() => navigation.navigate('Budgets')} onReports={() => navigation.navigate('Analytics')} onHistory={() => setHistory(true)} />}</Tab.Screen>
+          <Tab.Screen name="Profile">{({ navigation }) => <ProfileScreen profile={profile} onProfile={setProfile} onSignOut={signOut} onBack={() => navigation.navigate('Home')} />}</Tab.Screen>
           <Tab.Screen name="Budgets" component={BudgetsScreen} />
         </Tab.Navigator>
       </NavigationContainer>
       <AddTransactionModal visible={adding} onClose={() => setAdding(false)} />
       <HistoryScreen visible={history} onClose={() => setHistory(false)} />
-      <PlannerScreen visible={planner} onClose={() => setPlanner(false)} />
+      <PlannerScreen start={planner} onClose={() => setPlanner(null)} />
     </Animated.View>
   );
 }

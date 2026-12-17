@@ -42,7 +42,7 @@ export function FilterSheet({ visible, value, onChange, onClose }: { visible: bo
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Text style={{ color: colors.text, fontWeight: '600' }}>Show hidden entries only</Text>
-              <Switch value={value.showHidden} trackColor={{ true: colors.brand }} onValueChange={(showHidden) => set({ showHidden })} accessibilityLabel="Show hidden entries only" />
+              <Switch value={value.showHidden} trackColor={{ true: colors.brand }} thumbColor="#FFFFFF" onValueChange={(showHidden) => set({ showHidden })} accessibilityLabel="Show hidden entries only" />
             </View>
             <Button title="Show results" onPress={onClose} />
             <Button title="Clear filters" variant="ghost" onPress={() => onChange(NO_MORE)} />

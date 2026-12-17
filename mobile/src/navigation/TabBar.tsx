@@ -4,17 +4,17 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { useTheme } from '../theme';
+import { brandGradient, useTheme } from '../theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Tap } from '../components/ui';
 
 const ICONS: Record<string, [string, string]> = {
   Home: ['home', 'home-outline'], Transactions: ['swap-vertical', 'swap-vertical-outline'],
-  Analytics: ['stats-chart', 'stats-chart-outline'], Budgets: ['wallet', 'wallet-outline'], Profile: ['person', 'person-outline'], Add: ['add-circle', 'add-circle-outline'],
+  Analytics: ['stats-chart', 'stats-chart-outline'], Tools: ['grid', 'grid-outline'], Budgets: ['wallet', 'wallet-outline'], Profile: ['person', 'person-outline'], Add: ['add-circle', 'add-circle-outline'],
 };
 
-const LABEL: Record<string, string> = { Analytics: 'Reports' };
-const HIDDEN = new Set(['Budgets']);   // still a real route (opened from Profile), just not a tab
+const LABEL: Record<string, string> = { Transactions: 'Activity', Analytics: 'Insights' };
+const HIDDEN = new Set(['Budgets', 'Profile']);   // real routes (opened from Tools and the Home avatar), just not tabs
 
 function Item({ name, focused, onPress }: { name: string; focused: boolean; onPress: () => void }) {
   const { colors, motion, design } = useTheme();
@@ -46,8 +46,8 @@ function CenterAdd({ onPress }: { onPress: () => void }) {
   return (
     <Tap onPress={onPress} label="Add transaction" style={{ width: 64, alignItems: 'center' }}>
       <View style={{ marginTop: -30, width: 60, height: 60, borderRadius: 30, shadowColor: colors.brand, shadowOpacity: 0.7, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 14 }}>
-        <LinearGradient colors={['#B58AFF', colors.brand, '#6A22E0']} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={{ flex: 1, borderRadius: 30, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: colors.bg }}>
-          <Ionicons name="add" size={32} color="#fff" />
+        <LinearGradient colors={[...brandGradient(colors.brand)].reverse() as [string, string, string]} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={{ flex: 1, borderRadius: 30, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: colors.bg }}>
+          <Ionicons name="add" size={32} color={colors.onBrand} />
         </LinearGradient>
       </View>
     </Tap>

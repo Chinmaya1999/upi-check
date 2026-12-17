@@ -39,7 +39,7 @@ export function DailyScreen({ onHistory }: { onHistory?: () => void }) {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
     {/* Pinned header: title + quick links. The links scroll sideways; the body below scrolls up and down. */}
     <View style={{ paddingTop: insets.top + space.md, gap: space.sm, paddingBottom: space.sm, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-      <Text style={{ color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.8, paddingHorizontal: space.lg }}>Reports</Text>
+      <Text style={{ color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.8, paddingHorizontal: space.lg }}>Insights</Text>
       {txns.length ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.lg, gap: 8 }}>
           {chip('document-text', 'Report builder', () => setReport(true))}

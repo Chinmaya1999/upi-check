@@ -29,6 +29,17 @@ describe('recurringPayments', () => {
   });
 });
 
+describe('recurringPayments for a frequently used payee', () => {
+  it('does not call one repeating ride fare a monthly bill', () => {
+    const txns = ['09', '10', '11', '12'].flatMap((m) => [['03', 99], ['05', 105], ['09', 117], ['15', 135]].map(([d, amt]) => txn(`2026-${m}-${d}`, amt as number, 'Uber')));
+    expect(recurringPayments(txns, now)).toEqual([]);
+  });
+  it('still finds two plans from the same company', () => {
+    const txns = ['09', '10', '11', '12'].flatMap((m) => [txn(`2026-${m}-03`, 199, 'Jio'), txn(`2026-${m}-04`, 999, 'Jio')]);
+    expect(recurringPayments(txns, now)).toHaveLength(2);
+  });
+});
+
 describe('forecastMonth', () => {
   it('adds upcoming bills and the everyday rate, without repeating rent', () => {
     const txns = [

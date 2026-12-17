@@ -31,7 +31,7 @@ const sheet = (rows: (string | number)[][]) => '\uFEFF' + rows.map((row) => row.
 const HEAD = ['Date', 'Time', 'Type', 'Amount (₹)', 'Merchant', 'Category', 'Paid via', 'Reference', 'Details'];
 const rowOf = (t: Transaction) => [
   t.dayKey, new Date(t.occurredAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' }),
-  t.direction === 'debit' ? 'Debit' : 'Credit', rs(t.amountPaise), t.merchant, cat(t.categoryId), t.paymentApp, t.reference ?? '', t.narration,
+  t.direction === 'debit' ? 'Debit' : 'Credit', rs(t.amountPaise), t.merchant, cat(t.categoryId), t.paymentApp === 'unknown' ? '' : t.paymentApp, t.reference ?? '', t.narration,
 ];
 export const rowsToCsv = (txns: Transaction[], intro: (string | number)[][] = []) =>
   sheet([...intro, ...(intro.length ? [[]] : []), HEAD, ...[...txns].sort((a, b) => newestFirst(b, a)).map(rowOf)]);

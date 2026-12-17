@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Linking, ScrollView, Switch, Text, View } from 'react-native';
+import { Alert, BackHandler, Linking, ScrollView, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme, space } from '../theme';
@@ -45,10 +45,19 @@ function Row({ icon, tint, title, sub, right, onPress, danger, first }: { icon: 
     return onPress ? <Tap onPress={onPress} label={title}>{inner}</Tap> : inner;
 }
 
-export function ProfileScreen({ profile, onProfile, onSignOut, onBudgets, onPlanner }: { profile: Profile; onProfile: (p: Profile) => void; onSignOut: () => void; onBudgets?: () => void; onPlanner: () => void }) {
+const TITLES = { account: 'Account', notifications: 'Notifications', security: 'Security', app: 'App settings' } as const;
+
+export function ProfileScreen({ profile, onProfile, onSignOut, onBack }: { profile: Profile; onProfile: (p: Profile) => void; onSignOut: () => void; onBack: () => void }) {
   const { colors, mode, setMode } = useTheme();
   const insets = useSafeAreaInsets();
   const { reset, txns, server, pushToServer } = useStore();
+  const [page, setPage] = useState<keyof typeof TITLES | null>(null);
+  // Android's Back button steps out of a settings page before leaving Profile.
+  useEffect(() => {
+    if (!page) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setPage(null); return true; });
+    return () => sub.remove();
+  }, [page]);
   const [editing, setEditing] = useState(false);
   const [premium, setPremium] = useState(false);
   const { plan } = usePlan();
@@ -90,14 +99,17 @@ export function ProfileScreen({ profile, onProfile, onSignOut, onBudgets, onPlan
   const backup = server.state === 'error' ? (server.offline ? 'Offline — will back up later' : 'Backup failed') : server.state === 'syncing' ? 'Backing up…' : server.at ? `Backed up ${new Date(server.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Signed in';
   const backupColor = server.state === 'error' ? colors.expense : colors.income;
 
-  const toggle = (v: boolean, label: string, on: (b: boolean) => void) => <Switch value={v} trackColor={{ true: colors.brand }} accessibilityLabel={label} onValueChange={on} />;
+  const toggle = (v: boolean, label: string, on: (b: boolean) => void) => <Switch value={v} trackColor={{ true: colors.brand }} thumbColor="#FFFFFF" accessibilityLabel={label} onValueChange={on} />;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-    {/* Pinned title; only the body below scrolls. */}
-    <Text style={{ color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.8, paddingTop: insets.top + space.md, paddingBottom: space.sm, paddingHorizontal: space.lg }}>Profile</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: insets.top + space.md, paddingBottom: space.sm, paddingHorizontal: space.lg }}>
+      <Tap onPress={() => (page ? setPage(null) : onBack())} label="Back"><Ionicons name="chevron-back" size={28} color={colors.text} /></Tap>
+      <Text style={{ color: colors.text, fontSize: 26, fontWeight: '800', letterSpacing: -0.6 }}>{page ? TITLES[page] : 'Profile'}</Text>
+    </View>
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: space.sm, paddingBottom: 130, paddingHorizontal: space.lg, gap: space.xl }}>
-
+      {page === null ? (
+        <>
       <Card style={{ gap: 16 }}>
         <Tap onPress={() => setEditing(true)} label="Edit profile">
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
@@ -121,19 +133,56 @@ export function ProfileScreen({ profile, onProfile, onSignOut, onBudgets, onPlan
           </View>
         </View>
       </Card>
-      <EditProfile visible={editing} profile={profile} onClose={() => setEditing(false)} onProfile={onProfile} />
-
-      <Section title="Account">
-        <Row first icon="person" title="Edit profile" sub="Name, photo and mobile number" onPress={() => setEditing(true)} />
-        <Row icon="mail" tint="#3B82F6" title="Email & password" sub={profile.email ?? 'Add an email to recover your account'} onPress={() => setEditing(true)} />
+          <Card style={{ paddingVertical: 4, paddingHorizontal: 0 }}>
+            <Row first icon="person-outline" title="Account" sub="Your details and password" onPress={() => setPage('account')} />
+            <Row icon="notifications-outline" title="Notifications" sub="Alerts and lock screen" onPress={() => setPage('notifications')} />
+            <Row icon="shield-checkmark-outline" title="Security" sub="App lock and privacy" onPress={() => setPage('security')} />
+            <Row icon="settings-outline" title="App settings" sub="Theme, backup and help" onPress={() => setPage('app')} />
+          </Card>
+          {plan.enabled || plan.premiumUntil ? (
+            <Card style={{ paddingVertical: 4, paddingHorizontal: 0 }}>
+              <Row first icon="star" title="PaisaDuniya Plus" sub={plan.premiumUntil && plan.premiumUntil > Date.now() ? 'Active' : 'See what is included'} onPress={() => setPremium(true)} />
+            </Card>
+          ) : null}
+          <Card style={{ paddingVertical: 4, paddingHorizontal: 0 }}>
+            <Row first icon="log-out-outline" title="Sign out" onPress={askSignOut} />
+          </Card>
+          <Text style={{ color: colors.textMuted, fontSize: 12, textAlign: 'center' }}>PaisaDuniya {APP_VERSION} · Made in India</Text>
+        </>
+      ) : page === 'account' ? (
+        <>
+          <Card style={{ paddingVertical: 4, paddingHorizontal: 0 }}>
+            <Row first icon="person-outline" title="Edit profile" sub="Name, photo and mobile number" onPress={() => setEditing(true)} />
+            <Row icon="mail-outline" title="Email & password" sub={profile.email ?? 'Add an email to recover your account'} onPress={() => setEditing(true)} />
+          </Card>
+          <Card style={{ paddingVertical: 4, paddingHorizontal: 0 }}>
+            <Row first icon="trash-outline" danger title="Delete account & all data" sub="Permanent. Removes everything from this phone and the server" onPress={wipe} />
+          </Card>
+        </>
+      ) : page === 'notifications' ? (
+        <>
+      <Section title="Notifications">
+        <Row first icon="notifications" tint="#F59E0B" title="Payment alerts" sub="A colourful heads-up when a payment is detected" right={toggle(payNotif, 'Payment notifications', async (v) => { setPayNotif(v); if (v) await ensureNotifyPermission(); setPaymentNotifications(v); })} />
+        <Row icon="lock-closed" tint="#8B5CF6" title="Spend on lock screen" sub="Shows today's spend to anyone holding your phone" right={toggle(lockCard, 'Show spend on lock screen', async (v) => { setLockCard(v); if (v) await ensureNotifyPermission(); setLockScreenCard(v); })} />
       </Section>
 
-      <PremiumScreen visible={premium} onClose={() => setPremium(false)} />
-      <Section title="Planning">
-        {plan.enabled || plan.premiumUntil ? <Row first icon="star" tint="#F5A524" title="PaisaDuniya Plus" sub={plan.premiumUntil && plan.premiumUntil > Date.now() ? 'Active' : 'Forecast, health score, Ask and report export'} onPress={() => setPremium(true)} /> : null}
-        <Row first={!(plan.enabled || plan.premiumUntil)} icon="calendar" tint="#10B981" title="Money planner" sub="Ask, calendar, goals, bills, debts and net worth" onPress={onPlanner} />
+        </>
+      ) : page === 'security' ? (
+        <>
+      <Section title="Privacy & security">
+        <Row first icon="finger-print" tint="#10B981" title="Biometric lock" sub="Ask for fingerprint or face when opening" right={toggle(profile.biometricLock, 'Biometric lock', (v) => { setLock(v).catch((e) => Alert.alert('Could not change the lock', (e as Error).message)); })} />
+        <Row icon="eye-off" tint="#6366F1" title="Hide in recents & screenshots" sub="Keeps balances out of the app switcher" right={toggle(secure, 'Hide app in recents and block screenshots', (v) => { setSecure(v); setSecureScreen(v); })} />
+        <Row icon="phone-portrait" tint="#EF4444" title="Sign out of all devices" sub="Use this if a phone is lost or stolen" onPress={() => Alert.alert('Sign out everywhere?', 'Every phone signed in to your account, including this one, will be logged out. Goals, bills and debts stored on this phone will be erased.', [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Sign out all', style: 'destructive', onPress: async () => {
+            try { await api.logoutAll(); } catch (e) { Alert.alert('Could not sign out', (e as Error).message); return; }
+            await api.clearToken(); setAvatarLocal(null); await reset(); await clearProfile(); onSignOut();
+          } }])} />
       </Section>
 
+        </>
+      ) : (
+        <>
       <Section title="Appearance">
         <View style={{ padding: 14, gap: 10 }}>
           <View style={{ flexDirection: 'row', backgroundColor: colors.bg, borderRadius: 14, padding: 4 }}>
@@ -151,27 +200,10 @@ export function ProfileScreen({ profile, onProfile, onSignOut, onBudgets, onPlan
         </View>
       </Section>
 
-      <Section title="Notifications">
-        <Row first icon="notifications" tint="#F59E0B" title="Payment alerts" sub="A colourful heads-up when a payment is detected" right={toggle(payNotif, 'Payment notifications', async (v) => { setPayNotif(v); if (v) await ensureNotifyPermission(); setPaymentNotifications(v); })} />
-        <Row icon="lock-closed" tint="#8B5CF6" title="Spend on lock screen" sub="Shows today's spend to anyone holding your phone" right={toggle(lockCard, 'Show spend on lock screen', async (v) => { setLockCard(v); if (v) await ensureNotifyPermission(); setLockScreenCard(v); })} />
-      </Section>
-
-      <Section title="Privacy & security">
-        <Row first icon="finger-print" tint="#10B981" title="Biometric lock" sub="Ask for fingerprint or face when opening" right={toggle(profile.biometricLock, 'Biometric lock', (v) => { setLock(v).catch((e) => Alert.alert('Could not change the lock', (e as Error).message)); })} />
-        <Row icon="eye-off" tint="#6366F1" title="Hide in recents & screenshots" sub="Keeps balances out of the app switcher" right={toggle(secure, 'Hide app in recents and block screenshots', (v) => { setSecure(v); setSecureScreen(v); })} />
-        <Row icon="phone-portrait" tint="#EF4444" title="Sign out of all devices" sub="Use this if a phone is lost or stolen" onPress={() => Alert.alert('Sign out everywhere?', 'Every phone signed in to your account, including this one, will be logged out. Goals, bills and debts stored on this phone will be erased.', [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Sign out all', style: 'destructive', onPress: async () => {
-            try { await api.logoutAll(); } catch (e) { Alert.alert('Could not sign out', (e as Error).message); return; }
-            await api.clearToken(); setAvatarLocal(null); await reset(); await clearProfile(); onSignOut();
-          } }])} />
-      </Section>
-
       <Section title="Data & backup">
         <Row first icon="phone-portrait-outline" tint="#0EA5E9" title="Live data from this phone" sub="Bank SMS and payment-app access" onPress={() => setSources(!sources)} right={<Ionicons name={sources ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />} />
         {sources && <View style={{ padding: 12 }}><SyncCard /></View>}
         <Row icon="cloud-upload" tint="#14B8A6" title="Back up now" sub={backup} onPress={() => { pushToServer(); }} />
-        {onBudgets ? <Row icon="wallet" tint="#873BFF" title="Budgets & alerts" sub="Daily, weekly and monthly spending limits" onPress={onBudgets} /> : null}
         <Row icon="apps" tint="#64748B" title="Home-screen widgets" sub="Long-press your home screen → Widgets → PaisaDuniya" />
       </Section>
 
@@ -179,14 +211,12 @@ export function ProfileScreen({ profile, onProfile, onSignOut, onBudgets, onPlan
         <Row first icon="chatbubble-ellipses" tint="#EC4899" title="Send feedback" sub="Ideas, problems or praise — we read every message" onPress={() => setFeedback(true)} />
         <Row icon="shield-checkmark" tint="#64748B" title="Privacy policy" onPress={() => Linking.openURL(`${API_URL}/privacy`).catch(() => {})} />
       </Section>
+        </>
+      )}
+
+      <EditProfile visible={editing} profile={profile} onClose={() => setEditing(false)} onProfile={onProfile} />
+      <PremiumScreen visible={premium} onClose={() => setPremium(false)} />
       <FeedbackModal visible={feedback} onClose={() => setFeedback(false)} />
-
-      <Section title="Session">
-        <Row first icon="log-out" tint="#64748B" title="Sign out" onPress={askSignOut} />
-        <Row icon="trash" danger title="Delete account & all data" sub="Permanent. Removes everything from this phone and the server" onPress={wipe} />
-      </Section>
-
-      <Text style={{ color: colors.textMuted, fontSize: 12, textAlign: 'center' }}>PaisaDuniya {APP_VERSION} · Made in India</Text>
     </ScrollView>
     </View>
   );

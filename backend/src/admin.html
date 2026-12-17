@@ -736,6 +736,12 @@ function phonePreview(d, dark) {
       svg('path', { d: pot, fill: 'none', stroke: brand, 'stroke-width': 6 }), svg('text', { x: 110, y: 150, 'text-anchor': 'middle', 'font-size': '26', 'font-weight': '800', fill: sf.text }, '₹9,800'));
     const coins = div({ display: 'flex', flexWrap: 'wrap', gap: '3px', justifyContent: 'center', margin: gap + ' 0' }, ...Array.from({ length: 30 }, (_, i) => div({ width: '9px', height: '9px', borderRadius: '50%', background: i > 16 ? 'transparent' : [4, 11].includes(i) ? d.expense : d.income, border: i > 16 ? '1px solid ' + sf.border : '0' })));
     body = [div({ display: 'flex', justifyContent: 'center' }, art), coins, rows(2)];
+  } else if (d.home === 'luxe') {
+    const gold = '#D9B872';
+    const metal = div({ background: 'linear-gradient(135deg,#2B2820,#0E0E12)', color: '#F5F1E8', borderRadius: (d.shape.card + 4) * k + 'px', padding: '11px', border: '1px solid rgba(217,184,114,.35)' },
+      div(txt(6.5, 800, gold, { letterSpacing: '2px' }), 'SPENT THIS MONTH'), div(txt(20, 800, '#F5F1E8', { margin: '4px 0 9px' }), '₹3,707'), div(txt(6.5, 500, 'rgba(245,241,232,.65)'), 'Today ₹540 · Received ₹1,300'));
+    const act4 = div({ display: 'flex', justifyContent: 'space-between', margin: gap + ' 0' }, ...['Ask', 'Budgets', 'Bills', 'Goals'].map((x) => div({ textAlign: 'center' }, div({ width: '26px', height: '26px', margin: '0 auto 2px', borderRadius: '9px', background: sf.card, border: '1px solid ' + sf.border }), div(txt(6, 600, sf.text), x))));
+    body = [metal, act4, rows(3)];
   } else { // classic
     body = [hero(), div({ display: 'flex', gap: gap, margin: gap + ' 0' }, mini('INCOME', '₹0', d.income), mini('NET', '−₹1,240', d.expense)), div(Object.assign(cardCss(), { padding: '7px', marginBottom: gap }), label('LAST 7 DAYS'), div({ height: '4px' }), bars(26)), rows(1)];
   }

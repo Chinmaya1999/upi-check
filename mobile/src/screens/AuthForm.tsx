@@ -168,14 +168,6 @@ export function AuthForm({ initial, onDone, onBack }: { initial: 'login' | 'regi
             {field('Email', <TextInput value={email} onChangeText={setEmail} placeholder="you@email.com" placeholderTextColor={colors.textMuted} style={input(err.email)} accessibilityLabel="Email" autoCapitalize="none" autoCorrect={false} keyboardType="email-address" textContentType="emailAddress" />, err.email, 'We’ll email a code to verify it.')}
             {field('Mobile number (optional)', <TextInput value={phone} onChangeText={setPhone} placeholder="98765 43210" placeholderTextColor={colors.textMuted} style={input(err.phone)} accessibilityLabel="Mobile number, optional" keyboardType="phone-pad" maxLength={14} />, err.phone)}
             {pwField('Password', password, setPassword, err.password)}
-            <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderRadius: radius.md, padding: 14, gap: 12, opacity: bioOk ? 1 : 0.55 }}>
-              <Ionicons name="finger-print" size={26} color={colors.brand} />
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: colors.text, fontWeight: '700' }}>Biometric lock</Text>
-                <Text style={{ color: colors.textMuted, fontSize: 12.5 }}>{bioOk ? 'Ask for fingerprint / face when opening the app' : 'Not available — no biometrics enrolled on this device'}</Text>
-              </View>
-              <Switch value={bio && bioOk} onValueChange={setBio} disabled={!bioOk} trackColor={{ true: colors.brand }} accessibilityLabel="Enable biometric lock" />
-            </View>
           </>}
 
           {mode === 'login' && <>
@@ -185,6 +177,17 @@ export function AuthForm({ initial, onDone, onBack }: { initial: 'login' | 'regi
               <Text style={{ color: colors.brand, fontWeight: '700' }}>Forgot password?</Text>
             </Tap>
           </>}
+
+          {(mode === 'register' || mode === 'login') && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderRadius: radius.md, padding: 14, gap: 12, opacity: bioOk ? 1 : 0.55 }}>
+              <Ionicons name="finger-print" size={26} color={colors.brand} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: colors.text, fontWeight: '700' }}>Biometric lock</Text>
+                <Text style={{ color: colors.textMuted, fontSize: 12.5 }}>{bioOk ? 'Ask for fingerprint / face when opening the app' : 'Not available — no biometrics enrolled on this device'}</Text>
+              </View>
+              <Switch value={bio && bioOk} onValueChange={setBio} disabled={!bioOk} trackColor={{ true: colors.brand }} thumbColor="#FFFFFF" accessibilityLabel="Enable biometric lock" />
+            </View>
+          )}
 
           {mode === 'verify' && <>
             <OtpInput value={otp} onChange={(v) => { setOtp(v); setErr({}); }} />
