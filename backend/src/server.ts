@@ -294,7 +294,7 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
     throw new HttpError(404, 'Not found');
   }
 
-  if (url.pathname.startsWith('/billing/') && await billing.handle(req, res, url)) return;
+  if ((url.pathname.startsWith('/billing/') || url.pathname.startsWith('/pay/')) && await billing.handle(req, res, url)) return;
 
   switch (`${req.method} ${url.pathname}`) {
     case 'GET /config': {

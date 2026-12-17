@@ -16,7 +16,10 @@ type PlanId = keyof typeof PLANS;
 const APP_ID = process.env.CASHFREE_APP_ID ?? '';
 const SECRET = process.env.CASHFREE_SECRET_KEY ?? '';
 const BASE = process.env.CASHFREE_BASE ?? (process.env.CASHFREE_ENV === 'production' ? 'https://api.cashfree.com/pg' : 'https://sandbox.cashfree.com/pg');
-const API_VERSION = '2026-01-01';
+const API_VERSION = '2025-01-01';
+/** Where the app sends the buyer. This domain must be whitelisted in the Cashfree dashboard. */
+const PUBLIC_URL = (process.env.PUBLIC_URL || 'https://api.paisaduniya.in').replace(/\/$/, '');
+const MODE = process.env.CASHFREE_ENV === 'production' ? 'production' : 'sandbox';
 
 interface Deps {
   db: DatabaseSync;
@@ -37,6 +40,7 @@ export function createBilling({ db, HttpError, send, readJson, limit, authUser, 
   )`);
   const cols = new Set((db.prepare('PRAGMA table_info(payments)').all() as { name: string }[]).map((c) => c.name));
   for (const c of ['checked_at', 'closed']) if (!cols.has(c)) db.exec(`ALTER TABLE payments ADD COLUMN ${c} INTEGER NOT NULL DEFAULT 0`);
+  if (!cols.has('session_id')) db.exec('ALTER TABLE payments ADD COLUMN session_id TEXT');
 
   const cashfree = async (method: string, path: string, body?: unknown) => {
     const ctl = AbortSignal.timeout(12_000);
@@ -47,7 +51,7 @@ export function createBilling({ db, HttpError, send, readJson, limit, authUser, 
         headers: { 'x-client-id': APP_ID, 'x-client-secret': SECRET, 'x-api-version': API_VERSION, 'Content-Type': 'application/json' },
       });
     } catch { throw new HttpError(502, 'The payment service is not responding. Please try again.'); }
-    const data = (await r.json().catch(() => ({}))) as { message?: string; code?: string; link_url?: string; link_status?: string; link_amount_paid?: number };
+    const data = (await r.json().catch(() => ({}))) as { message?: string; code?: string; payment_session_id?: string; order_status?: string; order_amount?: number };
     if (!r.ok) {
       console.error(`cashfree ${method} ${path}: ${r.status} ${data.code ?? ''} ${data.message ?? ''}`);
       throw new HttpError(502, 'The payment could not be started. Please try again later.');
@@ -78,10 +82,11 @@ export function createBilling({ db, HttpError, send, readJson, limit, authUser, 
     for (const p of due) {
       let link: Awaited<ReturnType<typeof cashfree>>;
       // One broken link must not hide a paid one behind it.
-      try { link = await cashfree('GET', `/links/${p.link_id}`); answered++; } catch (e) { failure = e; continue; }
-      const dead = link.link_status === 'EXPIRED' || link.link_status === 'CANCELLED';
+      try { link = await cashfree('GET', `/orders/${p.link_id}`); answered++; } catch (e) { failure = e; continue; }
+      const dead = link.order_status === 'EXPIRED' || link.order_status === 'TERMINATED';
       db.prepare('UPDATE payments SET checked_at = ?, closed = ? WHERE link_id = ?').run(Date.now(), dead ? 1 : 0, p.link_id);
-      if (link.link_status !== 'PAID' || !(Number(link.link_amount_paid) >= p.amount)) continue;
+      // Cashfree marks an order PAID only once its full amount is in.
+      if (link.order_status !== 'PAID' || !(Number(link.order_amount) >= p.amount)) continue;
       // Time is added after whatever is already paid for, and only once per link.
       const start = new Date(status(userId).premiumUntil ?? Date.now());
       start.setMonth(start.getMonth() + PLANS[p.plan].months);
@@ -90,8 +95,38 @@ export function createBilling({ db, HttpError, send, readJson, limit, authUser, 
     if (failure && !answered) throw failure;
   };
 
+  const page = (res: http.ServerResponse, status: number, body: string, script = '') => {
+    const nonce = crypto.randomBytes(16).toString('base64');
+    const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">`
+      // Cashfree checks which site the checkout came from, so this page must send its origin.
+      + `<meta name="referrer" content="strict-origin"><title>PaisaDuniya Plus</title>`
+      + `<body style="margin:0;background:#0A0A0C;color:#F5F1E8;font:16px/1.6 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;text-align:center">`
+      + `<main style="padding:28px;max-width:420px"><h1 style="color:#D9B872;font-size:24px">PaisaDuniya Plus</h1>${body}</main>`
+      + (script ? `<script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script><script nonce="${nonce}">${script}</script>` : '');
+    res.writeHead(status, {
+      'Content-Type': 'text/html; charset=utf-8', 'Content-Length': Buffer.byteLength(html), 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}' https://sdk.cashfree.com; connect-src https://*.cashfree.com; frame-src https://*.cashfree.com; `
+        + `form-action https://*.cashfree.com; img-src https://*.cashfree.com data:; style-src 'unsafe-inline' https://*.cashfree.com; base-uri 'none'; frame-ancestors 'none'`,
+    });
+    res.end(html);
+  };
+
   async function handle(req: http.IncomingMessage, res: http.ServerResponse, url: URL): Promise<boolean> {
     const route = `${req.method} ${url.pathname}`;
+
+    // The checkout page. No sign-in: the order id in the address is random and only opens that one payment.
+    const pay = req.method === 'GET' && /^\/pay\/(pd_[0-9a-f]{24})(\/done)?$/.exec(url.pathname);
+    if (pay) {
+      const row = db.prepare('SELECT session_id, paid_at, closed FROM payments WHERE link_id = ?').get(pay[1]!) as { session_id: string | null; paid_at: number | null; closed: number } | undefined;
+      if (!row) page(res, 404, '<p>This payment link is not valid.</p>');
+      else if (pay[2] || row.paid_at) page(res, 200, '<p>Go back to the PaisaDuniya app and tap <b>I\u2019ve paid \u2014 check now</b>.</p>');
+      else if (!row.session_id || row.closed) page(res, 410, '<p>This payment has expired. Start again from the app.</p>');
+      else page(res, 200, '<p id="m">Opening secure payment\u2026</p>',
+        `const fail=()=>{document.getElementById('m').textContent='Could not open the payment page. Go back to the app and try again.'};`
+        + `try{Cashfree({mode:${JSON.stringify(MODE)}}).checkout({paymentSessionId:${JSON.stringify(row.session_id).replace(/</g, '\\u003c')},redirectTarget:'_self'}).then(r=>{if(r&&r.error)fail()},fail)}catch(e){fail()}`);
+      return true;
+    }
+
     if (route === 'GET /billing/plan') { send(res, 200, status(authUser(req).id)); return true; }
 
     if (route === 'POST /billing/check') {
@@ -114,14 +149,15 @@ export function createBilling({ db, HttpError, send, readJson, limit, authUser, 
       if (!/^[6-9]\d{9}$/.test(phone)) throw new HttpError(400, 'Enter a 10-digit mobile number for the payment');
       limit(`billnew:${u.id}`, 10, 86_400_000); // unpaid links are all re-checked later, so keep their number small
       const linkId = `pd_${crypto.randomBytes(12).toString('hex')}`;
-      const link = await cashfree('POST', '/links', {
-        link_id: linkId, link_amount: PLANS[plan].amount, link_currency: 'INR', link_purpose: `PaisaDuniya ${PLANS[plan].label}`,
-        customer_details: { customer_phone: phone, customer_name: me.name, ...(me.email ? { customer_email: me.email } : {}) },
-        link_notify: { send_sms: false, send_email: false },
+      const order = await cashfree('POST', '/orders', {
+        order_id: linkId, order_amount: PLANS[plan].amount, order_currency: 'INR', order_note: `PaisaDuniya ${PLANS[plan].label}`,
+        customer_details: { customer_id: u.id, customer_phone: phone, customer_name: me.name, ...(me.email ? { customer_email: me.email } : {}) },
+        order_meta: { return_url: `${PUBLIC_URL}/pay/${linkId}/done` },
       });
-      if (!link.link_url?.startsWith('https://')) throw new HttpError(502, 'The payment could not be started. Please try again later.');
-      db.prepare('INSERT INTO payments (link_id, user_id, plan, amount, link_url, created_at) VALUES (?,?,?,?,?,?)').run(linkId, u.id, plan, PLANS[plan].amount, link.link_url, Date.now());
-      send(res, 200, { url: link.link_url });
+      if (!order.payment_session_id) throw new HttpError(502, 'The payment could not be started. Please try again later.');
+      const page = `${PUBLIC_URL}/pay/${linkId}`;
+      db.prepare('INSERT INTO payments (link_id, user_id, plan, amount, link_url, session_id, created_at) VALUES (?,?,?,?,?,?,?)').run(linkId, u.id, plan, PLANS[plan].amount, page, order.payment_session_id, Date.now());
+      send(res, 200, { url: page });
       return true;
     }
     return false;

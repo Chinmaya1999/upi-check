@@ -19,7 +19,7 @@ before(async () => {
   fake = http.createServer(async (req, res) => {
     let raw = ''; for await (const c of req) raw += c;
     const id = req.url.split('/').pop();
-    if (req.method === 'POST') { const b = JSON.parse(raw); links.set(b.link_id, { ...b, link_status: 'ACTIVE', link_amount_paid: 0 }); return res.end(JSON.stringify({ link_url: `https://pay.test/${b.link_id}` })); }
+    if (req.method === 'POST') { const b = JSON.parse(raw); links.set(b.order_id, { ...b, order_status: 'ACTIVE' }); return res.end(JSON.stringify({ payment_session_id: `session_${b.order_id}` })); }
     const link = links.get(id);
     if (!link || link.broken) { res.statusCode = 500; return res.end('{}'); }
     res.end(JSON.stringify(link));
@@ -318,9 +318,9 @@ test('payments: no crash on odd input, no paid link forgotten, dead links droppe
 
   // The oldest of ten links is paid, seen after the newer ones, and after more than a week.
   sql((db) => db.prepare('UPDATE payments SET created_at = created_at - ?').run(20 * 86_400_000));
-  Object.assign(links.get(made[0]), { link_status: 'PAID', link_amount_paid: 49 });
+  Object.assign(links.get(made[0]), { order_status: 'PAID', order_amount: 49 });
   links.get(made[9]).broken = true;               // one failing lookup must not hide the rest
-  links.get(made[8]).link_status = 'EXPIRED';
+  links.get(made[8]).order_status = 'EXPIRED';
   let until = null;
   for (let i = 0; i < 3 && !until; i++) until = await check();
   assert.ok(until > Date.now());

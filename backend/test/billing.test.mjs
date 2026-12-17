@@ -20,7 +20,7 @@ before(async () => {
   fake = http.createServer(async (req, res) => {
     let raw = ''; for await (const c of req) raw += c;
     const id = req.url.split('/').pop();
-    if (req.method === 'POST') { const b = JSON.parse(raw); links.set(b.link_id, { ...b, link_status: 'ACTIVE', link_amount_paid: 0 }); res.end(JSON.stringify({ link_url: `https://pay.test/${b.link_id}` })); }
+    if (req.method === 'POST') { const b = JSON.parse(raw); links.set(b.order_id, { ...b, order_status: 'ACTIVE' }); res.end(JSON.stringify({ payment_session_id: `session_${b.order_id}` })); }
     else res.end(JSON.stringify(links.get(id) ?? {}));
   });
   await new Promise((r) => fake.listen(0, r));
@@ -50,11 +50,16 @@ test('Plus is granted once, only after Cashfree reports the full amount paid', a
   const start = await call('POST', '/billing/start', { plan: 'monthly', phone: '+91 98765 43210', amount: 1 });
   assert.equal(start.s, 200);
   const link = [...links.values()][0];
-  assert.equal(link.link_amount, 49);
+  assert.equal(link.order_amount, 49);
+  // The app is sent to our own checkout page, which carries the session to Cashfree.
+  assert.match(start.b.url, new RegExp(`/pay/${link.order_id}$`));
+  const html = await (await fetch(`${U}/pay/${link.order_id}`)).text();
+  assert.ok(html.includes(`session_${link.order_id}`) && html.includes('sdk.cashfree.com'));
+  assert.equal((await fetch(`${U}/pay/pd_${'0'.repeat(24)}`)).status, 404);
   assert.equal((await call('POST', '/billing/check')).b.premiumUntil, null);
-  Object.assign(link, { link_status: 'PAID', link_amount_paid: 1 });
+  Object.assign(link, { order_status: 'PAID', order_amount: 1 });
   assert.equal((await call('POST', '/billing/check')).b.premiumUntil, null);
-  link.link_amount_paid = 49;
+  link.order_amount = 49;
   const paid = (await call('POST', '/billing/check')).b.premiumUntil;
   assert.ok(paid > Date.now() + 27 * 86_400_000);
   assert.equal((await call('POST', '/billing/check')).b.premiumUntil, paid);
