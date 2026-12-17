@@ -109,7 +109,10 @@ export function createAdmin(ctx: Ctx) {
        WHERE json_extract(json,'$.direction')='debit' AND json_extract(json,'$.status')='confirmed' GROUP BY k ORDER BY amt DESC LIMIT 12`);
     const activeSessions = one<{ n: number }>('SELECT COUNT(*) n FROM sessions WHERE expires_at > ?', now).n;
     const dbPages = one<{ page_count: number; page_size: number }>(`SELECT (SELECT page_count FROM pragma_page_count) page_count, (SELECT page_size FROM pragma_page_size) page_size`);
+    const plus = one<{ members: number; rupees: number }>(
+      `SELECT COUNT(DISTINCT CASE WHEN ends_at > ? THEN user_id END) members, TOTAL(amount) rupees FROM payments WHERE paid_at IS NOT NULL`, now);
     return {
+      plus,
       feedbackNew: one<{ n: number }>("SELECT COUNT(*) n FROM feedback WHERE status = 'new'").n,
       users: { total: users.total, active: users.active ?? 0, suspended: users.suspended ?? 0, last7d: users.d7 ?? 0, last30d: users.d30 ?? 0 },
       transactions: { total: t.total, debitPaise: t.debit ?? 0, creditPaise: t.credit ?? 0, needsReview: t.review ?? 0 },
@@ -130,18 +133,26 @@ export function createAdmin(ctx: Ctx) {
     const offset = int(p.get('offset'), 0, 0, 1e9);
     const where: string[] = [];
     const args: any[] = [];
-    if (search) { where.push(`(u.name LIKE ? ESCAPE '\\' OR u.contact LIKE ? ESCAPE '\\' OR u.id = ?)`); args.push(like(search), like(search), search); }
+    if (search) { where.push(`(u.name LIKE ? ESCAPE '\\' OR u.contact LIKE ? ESCAPE '\\' OR u.phone LIKE ? ESCAPE '\\' OR u.id = ?)`); args.push(like(search), like(search), like(search), search); }
     if (status === 'active' || status === 'suspended') { where.push('u.status = ?'); args.push(status); }
+    if (p.get('plus') === '1') { where.push('u.id IN (SELECT user_id FROM payments WHERE paid_at IS NOT NULL AND ends_at > ?)'); args.push(Date.now()); }
     const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
     const total = (db.prepare(`SELECT COUNT(*) n FROM users u ${w}`).get(...args) as { n: number }).n;
     const rows = db.prepare(`
       SELECT u.id, u.name, u.contact, u.status, u.created_at, u.last_login_at,
         (SELECT COUNT(*) FROM txns t WHERE t.user_id = u.id) txn_count,
         (SELECT MAX(updated_at) FROM txns t WHERE t.user_id = u.id) last_sync,
-        (SELECT COUNT(*) FROM sessions s WHERE s.user_id = u.id AND s.expires_at > ?) sessions
-      FROM users u ${w} ORDER BY u.created_at DESC LIMIT ? OFFSET ?`).all(Date.now(), ...args, limitN, offset);
+        (SELECT COUNT(*) FROM sessions s WHERE s.user_id = u.id AND s.expires_at > ?) sessions,
+        (SELECT MAX(ends_at) FROM payments p WHERE p.user_id = u.id AND p.paid_at IS NOT NULL AND p.ends_at > ?) plus_until
+      FROM users u ${w} ORDER BY u.created_at DESC LIMIT ? OFFSET ?`).all(Date.now(), Date.now(), ...args, limitN, offset);
     return { total, users: rows };
   }
+
+  /** When the user's Plus runs out, or null. Bought and admin-granted time share the payments table. */
+  const plusUntil = (userId: string) => {
+    const e = (db.prepare('SELECT MAX(ends_at) e FROM payments WHERE user_id = ? AND paid_at IS NOT NULL').get(userId) as { e: number | null }).e;
+    return e && e > Date.now() ? e : null;
+  };
 
   const shapeTxn = (r: { user_id: string; id: string; json: string; contact?: string; name?: string }) => {
     let t: any = {};
@@ -259,7 +270,9 @@ export function createAdmin(ctx: Ctx) {
           TOTAL(CASE WHEN json_extract(json,'$.direction')='credit' AND json_extract(json,'$.status')='confirmed' THEN json_extract(json,'$.amountPaise') END) credit,
           MIN(day_key) first_day, MAX(day_key) last_day FROM txns WHERE user_id = ?`).get(id) as any;
         return send(res, 200, {
-          user: u, sessions: sess, recentTransactions: recent.map(shapeTxn),
+          user: u, premiumUntil: plusUntil(id), sessions: sess,
+          payments: db.prepare(`SELECT plan, amount, created_at, paid_at, ends_at, substr(link_id, 1, 6) = 'grant_' granted FROM payments
+            WHERE user_id = ? ORDER BY created_at DESC LIMIT 20`).all(id), recentTransactions: recent.map(shapeTxn),
           totals: { count: agg.n, debitPaise: agg.debit ?? 0, creditPaise: agg.credit ?? 0, firstDay: agg.first_day, lastDay: agg.last_day },
         });
       }
@@ -283,6 +296,25 @@ export function createAdmin(ctx: Ctx) {
         const revoked = sub === 'suspend' ? revokeSessions(id) : 0;
         audit(`user.${sub}`, id, { revoked }, ip);
         return send(res, 200, { user: userRow(id), revokedSessions: revoked });
+      }
+      if (method === 'POST' && sub === 'grant-plus') {
+        mustUser(id);
+        const months = (await readJson(req)).months;
+        if (months !== 1 && months !== 12) throw new HttpError(400, 'Choose 1 or 12 months');
+        // Added after any time they already have. Amount 0 keeps it out of the money in the books.
+        const end = new Date(plusUntil(id) ?? Date.now());
+        end.setMonth(end.getMonth() + months);
+        db.prepare(`INSERT INTO payments (link_id, user_id, plan, amount, link_url, created_at, paid_at, ends_at) VALUES (?, ?, ?, 0, '', ?, ?, ?)`)
+          .run(`grant_${crypto.randomBytes(12).toString('hex')}`, id, months === 1 ? 'monthly' : 'yearly', Date.now(), Date.now(), end.getTime());
+        audit('user.grant_plus', id, { months, until: end.toISOString() }, ip);
+        return send(res, 200, { premiumUntil: end.getTime() });
+      }
+      if (method === 'POST' && sub === 'revoke-plus') {
+        mustUser(id);
+        // Only takes back what was granted here; time the user paid for stays.
+        const removed = Number(db.prepare("DELETE FROM payments WHERE user_id = ? AND substr(link_id, 1, 6) = 'grant_'").run(id).changes);
+        audit('user.revoke_plus', id, { removed }, ip);
+        return send(res, 200, { premiumUntil: plusUntil(id) });
       }
       if (method === 'POST' && sub === 'logout') {
         mustUser(id);

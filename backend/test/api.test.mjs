@@ -186,6 +186,29 @@ test('feedback: validation, rate limit, stored with user', async () => {
   assert.equal((await call('POST', '/feedback', { message: 'one too many in an hour' }, auth(token))).s, 429);
 });
 
+test('admin: Plus can be given to a user and taken back', async () => {
+  const lg = await fetch(U + '/admin/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: ADMIN_PW }) });
+  const A = { Cookie: lg.headers.get('set-cookie').split(';')[0], 'X-Admin': '1' };
+  const db = new DatabaseSync(DB);
+  const id = crypto.randomUUID();
+  db.prepare('INSERT INTO users (id, name, contact, phone, pass_hash, salt, created_at) VALUES (?,?,?,?,?,?,?)').run(id, 'Plus Person', 'plus@example.com', '9000000001', 'x', 'x', new Date().toISOString());
+  db.close();
+  const post = async (sub, body) => { const r = await fetch(`${U}/admin/api/users/${id}/${sub}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...A }, body: JSON.stringify(body ?? {}) }); return { s: r.status, b: await r.json() }; };
+  const get = async (path) => (await fetch(U + '/admin/api' + path, { headers: A })).json();
+  assert.equal((await get('/users?search=9000000001')).total, 1);                        // found by mobile number
+  assert.equal((await get('/users/' + id)).premiumUntil, null);
+  assert.equal((await post('grant-plus', { months: 3 })).s, 400);
+  const first = (await post('grant-plus', { months: 1 })).b.premiumUntil;
+  const second = (await post('grant-plus', { months: 12 })).b.premiumUntil;
+  assert.ok(first > Date.now() && second > first + 300 * 86_400_000);                    // time stacks
+  assert.equal((await get('/users/' + id)).premiumUntil, second);
+  assert.equal((await get('/users/' + id)).payments.filter((p) => p.granted).length, 2);
+  assert.equal((await get('/users?plus=1')).users[0].plus_until, second);
+  assert.equal((await get('/stats')).plus.members, 1);
+  assert.equal((await post('revoke-plus')).b.premiumUntil, null);
+  assert.equal((await get('/users?plus=1')).total, 0);
+});
+
 test('admin: feedback visible, filterable, status + delete, stats badge', async () => {
   const bad = await call('POST', '/admin/api/login', { password: 'wrong-password-123' });
   assert.equal(bad.s, 401);

@@ -101,7 +101,7 @@ export function PremiumScreen({ visible, onClose }: { visible: boolean; onClose:
           <LinearGradient colors={design.hero.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 28, padding: 24, gap: 8, borderWidth: 1, borderColor: colors.brand }}>
             <Ionicons name="diamond" size={34} color="#fff" />
             <Text style={{ color: '#fff', fontSize: 28, fontWeight: '800', letterSpacing: -0.6 }}>PaisaDuniya Plus</Text>
-            <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 14, lineHeight: 20 }}>{active ? `Active until ${active}. Buying again adds time after that date.` : 'Understand your money, not just record it.'}</Text>
+            <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 14, lineHeight: 20 }}>{active ? `You're a Plus member until ${active}. Everything below is unlocked.` : 'Understand your money, not just record it.'}</Text>
           </LinearGradient>
 
           <Card style={{ gap: space.lg }}>
@@ -114,6 +114,7 @@ export function PremiumScreen({ visible, onClose }: { visible: boolean; onClose:
                   <Text style={{ color: colors.text, fontWeight: '800', fontSize: 15 }}>{title}</Text>
                   <Muted>{text}</Muted>
                 </View>
+                {active ? <Ionicons name="checkmark-circle" size={20} color={colors.income} /> : null}
               </View>
             ))}
           </Card>
@@ -141,7 +142,7 @@ export function PremiumScreen({ visible, onClose }: { visible: boolean; onClose:
               <Button title="I've paid — check now" variant="ghost" onPress={check} disabled={busy} />
               <Muted>A one-time payment. It does not renew by itself.</Muted>
             </>
-          ) : (
+          ) : active ? null : (
             <>
               <Button title="Payments open soon" onPress={() => {}} disabled />
               <Muted>Buying isn't open yet, so nothing is locked: you can use these features free for now.</Muted>

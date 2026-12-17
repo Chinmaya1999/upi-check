@@ -416,6 +416,7 @@ const ACTION_TEXT = {
   'admin.login': ['Admin signed in', 'key', 'violet'], 'admin.login_failed': ['Failed admin sign-in', 'alert', 'red'], 'user.suspend': ['Suspended a user', 'ban', 'amber'], 'user.unsuspend': ['Reactivated a user', 'check', 'green'],
   'user.delete': ['Deleted a user', 'trash', 'red'], 'user.edit': ['Edited a user', 'users', 'blue'], 'user.reset_password': ['Reset a password', 'key', 'amber'], 'user.force_logout': ['Signed a user out', 'logout', 'amber'],
   'user.clear_transactions': ['Cleared user data', 'trash', 'red'], 'txn.delete': ['Deleted a transaction', 'trash', 'red'], 'session.revoke': ['Signed a device out', 'phone', 'amber'],
+  'user.grant_plus': ['Gave a user Plus', 'check', 'green'], 'user.revoke_plus': ['Removed granted Plus', 'ban', 'amber'],
   'config.update': ['Changed app settings', 'sliders', 'violet'], 'users.export': ['Exported users', 'download', 'blue'],
 };
 
@@ -431,8 +432,8 @@ async function viewOverview(main) {
   main.replaceChildren(
     h('section', { class: 'hero' },
       h('div', { style: 'flex:1;min-width:220px' }, h('h2', {}, (hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening') + ', admin'),
-        h('p', {}, `${num(s.users.total)} users · ${num(s.transactions.total)} transactions · ${num(s.activeSessions)} devices signed in right now`),
-        h('div', { class: 'tags', style: 'margin-top:12px' }, h('button', { class: 'btn', onclick: () => go('users') }, icon('users'), 'Manage users'), h('button', { class: 'btn', onclick: () => go('design') }, icon('palette'), 'Change app design'), h('button', { class: 'btn', onclick: () => go('controls') }, icon('sliders'), 'App controls'))),
+        h('p', {}, `${num(s.users.total)} users · ${num(s.transactions.total)} transactions · ${num(s.activeSessions)} devices signed in right now · ${num(s.plus.members)} Plus members · ₹${num(s.plus.rupees)} received for Plus`),
+        h('div', { class: 'tags', style: 'margin-top:12px' }, h('button', { class: 'btn', onclick: () => go('users') }, icon('users'), 'Manage users'), h('button', { class: 'btn', onclick: () => { pendingPlus = '1'; go('users'); } }, icon('check'), 'Plus members'), h('button', { class: 'btn', onclick: () => go('design') }, icon('palette'), 'Change app design'), h('button', { class: 'btn', onclick: () => go('controls') }, icon('sliders'), 'App controls'))),
       h('div', { class: 'tags' }, flags.length ? flags : pill('● All systems normal', 'ok'))),
     h('div', { class: 'grid k6' },
       kpi('Total users', num(s.users.total), `${num(s.users.active)} active · ${num(s.users.suspended)} suspended`, 'users', 'violet', sparkline(s.signups.map((d) => d.count), 'var(--brand)')),
@@ -458,16 +459,19 @@ async function viewOverview(main) {
 }
 
 // ───────── users ─────────
+let pendingPlus = '';
 async function viewUsers(main) {
-  const st = { search: pendingSearch, status: '', offset: 0, limit: 25 };
+  const st = { search: pendingSearch, status: '', plus: pendingPlus, offset: 0, limit: 25 };
+  pendingPlus = '';
   pendingSearch = '';
   const list = h('div', { class: 'card tablewrap' });
   const load = async () => {
     const r = await api('GET', '/users?' + qs(st));
     list.replaceChildren(r.users.length ? h('table', {},
-      h('thead', {}, h('tr', {}, ['Name', 'Contact', 'Status', 'Joined', 'Last login', 'Last sync', 'Txns', 'Devices'].map((c, i) => h('th', { class: i > 5 ? 'num' : '' }, c)))),
+      h('thead', {}, h('tr', {}, ['Name', 'Contact', 'Status', 'Plus', 'Joined', 'Last login', 'Last sync', 'Txns', 'Devices'].map((c, i) => h('th', { class: i > 6 ? 'num' : '' }, c)))),
       h('tbody', {}, r.users.map((u) => h('tr', { class: 'click', onclick: () => userDialog(u.id, load) },
         h('td', {}, h('div', { class: 'who' }, avatar(u.name), h('b', {}, u.name))), h('td', { class: 'mono' }, u.contact), h('td', {}, pill(u.status, u.status === 'active' ? 'ok' : 'bad')),
+        h('td', {}, u.plus_until ? pill('Plus', 'ok') : h('span', { class: 'muted' }, '—')),
         h('td', {}, when(u.created_at)), h('td', {}, ago(u.last_login_at)), h('td', {}, u.last_sync ? ago(u.last_sync) : 'never'),
         h('td', { class: 'num' }, num(u.txn_count)), h('td', { class: 'num' }, num(u.sessions)))))) : h('div', { class: 'empty' }, 'No users match'),
       pager(st, r.total, load));
@@ -477,6 +481,8 @@ async function viewUsers(main) {
       h('input', { type: 'search', placeholder: 'Search name, contact or ID', value: st.search, style: 'min-width:240px', oninput: debounce((e) => { st.search = e.target.value; st.offset = 0; load(); }) }),
       h('select', { onchange: (e) => { st.status = e.target.value; st.offset = 0; load(); }, 'aria-label': 'Status' },
         h('option', { value: '' }, 'All'), h('option', { value: 'active' }, 'Active'), h('option', { value: 'suspended' }, 'Suspended')),
+      h('select', { onchange: (e) => { st.plus = e.target.value; st.offset = 0; load(); }, 'aria-label': 'Plan' },
+        h('option', { value: '' }, 'All plans'), h('option', { value: '1', selected: st.plus === '1' }, 'Plus members')),
       h('a', { class: 'btn', href: '/admin/api/users.csv', download: '' }, 'Export CSV')),
     list);
   await load();
@@ -502,9 +508,13 @@ async function userDialog(id, refresh) {
       h('dt', {}, 'Contact'), h('dd', {}, u.contact), h('dt', {}, 'Joined'), h('dd', {}, when(u.created_at)), h('dt', {}, 'Last login'), h('dd', {}, when(u.last_login_at)),
       h('dt', {}, 'Transactions'), h('dd', {}, `${num(d.totals.count)} (${d.totals.firstDay || '—'} → ${d.totals.lastDay || '—'})`),
       h('dt', {}, 'Spent / received'), h('dd', {}, `${inr(d.totals.debitPaise)} / ${inr(d.totals.creditPaise)}`),
+      h('dt', {}, 'PaisaDuniya Plus'), h('dd', {}, d.premiumUntil ? `Active until ${when(d.premiumUntil)}` : 'Not a Plus member'),
       h('dt', {}, 'Signed-in devices'), h('dd', {}, d.sessions.length ? d.sessions.map((s) => h('div', {}, `since ${when(s.created_at || null)} · expires ${when(s.expires_at)} `, h('button', { class: 'btn sm', onclick: run(() => api('DELETE', '/sessions/' + s.id), 'Device signed out') }, 'Sign out'))) : 'None')),
     h('div', { class: 'actions' },
       h('button', { class: 'btn', onclick: () => editUser(u, reload) }, 'Edit details'),
+      h('button', { class: 'btn primary', onclick: run(() => api('POST', `/users/${id}/grant-plus`, { months: 1 }), 'Plus given for 1 month') }, 'Grant Plus · 1 month'),
+      h('button', { class: 'btn primary', onclick: run(() => api('POST', `/users/${id}/grant-plus`, { months: 12 }), 'Plus given for 1 year') }, 'Grant Plus · 1 year'),
+      d.premiumUntil ? h('button', { class: 'btn', onclick: run(() => api('POST', `/users/${id}/revoke-plus`), 'Granted Plus removed') }, 'Remove granted Plus') : null,
       u.status === 'active'
         ? h('button', { class: 'btn', onclick: async () => { if (await confirmDlg('Suspend ' + u.name + '?', 'They are signed out everywhere and cannot log in until you unsuspend them.', 'Suspend', true)) await run(() => api('POST', `/users/${id}/suspend`), 'User suspended')(); else userDialog(id, refresh); } }, 'Suspend')
         : h('button', { class: 'btn primary', onclick: run(() => api('POST', `/users/${id}/unsuspend`), 'User reactivated') }, 'Reactivate'),
@@ -514,6 +524,13 @@ async function userDialog(id, refresh) {
         if (r) secret.replaceChildren(h('div', { class: 'secret' }, 'New temporary password (shown once): ', h('strong', { class: 'mono' }, r.password)));
       } }, 'Reset password')),
     secret,
+    h('h3', {}, 'Plus payments'),
+    d.payments.length ? h('table', {},
+      h('thead', {}, h('tr', {}, ['Plan', 'Amount', 'Started', 'Status', 'Runs until'].map((c) => h('th', {}, c)))),
+      h('tbody', {}, d.payments.map((p) => h('tr', {},
+        h('td', {}, p.plan === 'yearly' ? '1 year' : '1 month'), h('td', {}, p.granted ? 'Given by admin' : '₹' + num(p.amount)), h('td', {}, when(p.created_at)),
+        h('td', {}, pill(p.paid_at ? 'paid' : 'not paid', p.paid_at ? 'ok' : 'warn')), h('td', {}, p.ends_at ? when(p.ends_at) : '—')))))
+      : h('div', { class: 'muted' }, 'No payments yet'),
     h('h3', {}, 'Recent transactions'), txnTable(d.recentTransactions, false, () => reload()),
     h('div', { class: 'actions', style: 'margin-top:20px' },
       h('button', { class: 'btn danger', onclick: async () => { if (await confirmDlg('Delete all transactions?', `Permanently removes ${num(d.totals.count)} synced transactions for ${u.name}. Their device copy is untouched and will re-sync.`, 'Delete transactions', true)) { await act(() => api('DELETE', `/users/${id}/transactions`), 'Transactions deleted'); } userDialog(id, refresh); refresh && refresh(); } }, 'Clear synced data'),
