@@ -2,8 +2,8 @@ import type { Paise } from './types';
 
 /** ₹1,25,000 (Indian digit grouping), no Intl dependency so it works on Hermes. */
 export function formatINR(paise: Paise, opts: { decimals?: boolean } = {}): string {
-  const neg = paise < 0;
-  const abs = Math.abs(paise);
+  const abs = Math.round(Math.abs(paise));
+  const neg = paise < 0 && abs > 0;
   const whole = Math.floor(abs / 100).toString();
   const frac = abs % 100;
   const last3 = whole.slice(-3);

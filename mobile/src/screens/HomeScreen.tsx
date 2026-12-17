@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
-import { addDays, contrastOn, formatINR, summarizeDay, type Dashboard } from '@upi/core';
+import { newestFirst, addDays, contrastOn, formatINR, summarizeDay, type Dashboard } from '@upi/core';
 import { useTheme, space } from '../theme';
 import { useStore } from '../data/store';
 import { Button, Card, Eyebrow, Skeleton, Tap, TxnShell } from '../components/ui';
@@ -15,6 +15,8 @@ import { AnimatedAmount } from '../components/AnimatedAmount';
 import { BudgetRing, DailyBars } from '../components/Charts';
 import { BudgetStrip } from '../components/BudgetStrip';
 import { Insights } from '../components/Insights';
+import { QuickActions, SafeToSpend, TodayStrip, TopCategories } from '../components/Prime';
+import { Gullak } from '../components/Gullak';
 import { TransactionRow } from '../components/TransactionRow';
 import type { Profile } from '../data/session';
 import { FestivalBanner, FestivalOverlay } from '../components/Festival';
@@ -26,7 +28,9 @@ const greeting = () => {
 /** "chinmaya kumar" -> "Chinmaya Kumar" (first letter of every word upper-case). */
 const capitalize = (s: string) => s.trim().replace(/(^|\s)(\S)/g, (_, sp, c) => sp + c.toUpperCase());
 
-export function HomeScreen({ profile, onAdd, onSeeAll, onProfile }: { profile: Profile; onAdd: () => void; onSeeAll: () => void; onProfile: () => void }) {
+type HomeActions = { onAdd: () => void; onSeeAll: () => void; onBudgets: () => void; onReports: () => void; onPlanner: () => void };
+
+export function HomeScreen({ profile, onAdd, onSeeAll, onProfile, onBudgets, onReports, onPlanner }: { profile: Profile; onProfile: () => void } & HomeActions) {
   const { colors, motion, festival, design } = useTheme();
   const [day, setDay] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
@@ -88,7 +92,7 @@ export function HomeScreen({ profile, onAdd, onSeeAll, onProfile }: { profile: P
           <Button title="Add a transaction" variant="ghost" onPress={onAdd} />
         </View>
       ) : (
-        <HomeBody d={d} onSeeAll={onSeeAll} enter={enter} day={day} />
+        <HomeBody d={d} onAdd={onAdd} onSeeAll={onSeeAll} onBudgets={onBudgets} onReports={onReports} onPlanner={onPlanner} enter={enter} day={day} />
       )}
     </ScrollView>
     {festival ? <FestivalOverlay festival={festival} /> : null}
@@ -102,8 +106,8 @@ function A({ i, enter, children }: { i: number; enter: EnterFn; children: React.
   return <Animated.View entering={enter(i)}>{children}</Animated.View>;
 }
 
-/** The Home screen below the greeting. Its *structure* depends on the active design (classic, bento, minimal, compact, focus). */
-function HomeBody({ d, onSeeAll, enter, day }: { d: Dashboard; onSeeAll: () => void; enter: EnterFn; day: string | null }) {
+/** The Home screen below the greeting. Its *structure* depends on the active design (classic, bento, minimal, compact, focus, deck, timeline, command). */
+function HomeBody({ d, onAdd, onSeeAll, onBudgets, onReports, onPlanner, enter, day }: { d: Dashboard; enter: EnterFn; day: string | null } & HomeActions) {
   const { colors, design } = useTheme();
   const { txns } = useStore();
   const net = d.today.netPaise;
@@ -171,7 +175,7 @@ function HomeBody({ d, onSeeAll, enter, day }: { d: Dashboard; onSeeAll: () => v
         <Text style={{ color: colors.text, fontWeight: '700' }}>Live from your phone</Text>
         <Text style={{ color: colors.textMuted, fontSize: 12.5, marginTop: 2, lineHeight: 18 }}>Read from your bank SMS and payment-app notifications.</Text>
       </View>
-      {(d.pendingCount > 0 || d.reviewCount > 0) && <Text style={{ color: colors.warning, fontWeight: '700', fontSize: 12 }}>{d.reviewCount} to review</Text>}
+      {d.reviewCount > 0 && <Text style={{ color: colors.warning, fontWeight: '700', fontSize: 12 }}>{d.reviewCount} to review</Text>}
     </Card>
   );
   const recent = (
@@ -343,7 +347,7 @@ function HomeBody({ d, onSeeAll, enter, day }: { d: Dashboard; onSeeAll: () => v
   // ── Timeline: the pinned week strip picks a day; the day is a vertical timeline with a rail and dots.
   if (design.home === 'timeline') {
     const key = day ?? d.today.dayKey;
-    const list = txns.filter((t) => t.dayKey === key && t.status !== 'failed').sort((a, b) => (a.occurredAt < b.occurredAt ? 1 : -1));
+    const list = txns.filter((t) => t.dayKey === key && t.status !== 'failed').sort(newestFirst);
     const sum = list.reduce((a, t) => (t.direction === 'debit' ? { ...a, d: a.d + t.amountPaise } : { ...a, c: a.c + t.amountPaise }), { d: 0, c: 0 });
     return (
       <>
@@ -372,6 +376,35 @@ function HomeBody({ d, onSeeAll, enter, day }: { d: Dashboard; onSeeAll: () => v
           ))}
         </View>
         <Tap onPress={onSeeAll} label="See all transactions"><Text style={{ color: colors.brand, fontWeight: '700', textAlign: 'center' }}>See all transactions</Text></Tap>
+      </>
+    );
+  }
+
+  // ── Command: safe-to-spend first, then shortcuts, today's money and where it went.
+  if (design.home === 'command') {
+    return (
+      <>
+        <A enter={enter} i={0}><SafeToSpend d={d} onBudgets={onBudgets} /></A>
+        <A enter={enter} i={1}><QuickActions onAdd={onAdd} onHistory={onSeeAll} onBudgets={onBudgets} onReports={onReports} onPlanner={onPlanner} /></A>
+        <A enter={enter} i={1}><TodayStrip d={d} /></A>
+        <A enter={enter} i={2}><TopCategories todayKey={d.today.dayKey} onReports={onReports} /></A>
+        <A enter={enter} i={2}><BudgetStrip /></A>
+        <A enter={enter} i={2}><Insights /></A>
+        <A enter={enter} i={3}>{chartCard}</A>
+        <A enter={enter} i={3}>{recent}</A>
+      </>
+    );
+  }
+
+  // ── Gullak: the month's money as a pot that drains, then a coin for every day.
+  if (design.home === 'gullak') {
+    return (
+      <>
+        <A enter={enter} i={0}><Gullak d={d} onBudgets={onBudgets} /></A>
+        <A enter={enter} i={1}><QuickActions onAdd={onAdd} onHistory={onSeeAll} onBudgets={onBudgets} onReports={onReports} onPlanner={onPlanner} /></A>
+        <A enter={enter} i={2}><TopCategories todayKey={d.today.dayKey} onReports={onReports} /></A>
+        <A enter={enter} i={2}><Insights /></A>
+        <A enter={enter} i={3}>{recent}</A>
       </>
     );
   }

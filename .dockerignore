@@ -9,3 +9,8 @@ infra
 *.apk
 *.db*
 backend/dist
+**/.env
+**/.env.*
+**/*.db*
+**/*.pem
+**/*.key

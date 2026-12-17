@@ -1,4 +1,4 @@
-import { dayKeyOf } from './normalize';
+import { dayKeyOf, newestFirst } from './normalize';
 import type { DaySummary, Paise, Transaction } from './types';
 
 /**
@@ -11,7 +11,7 @@ import type { DaySummary, Paise, Transaction } from './types';
 export function summarizeDay(txns: Transaction[], dayKey: string): DaySummary {
   const s: DaySummary = { dayKey, incomePaise: 0, expensePaise: 0, grossExpensePaise: 0, refundPaise: 0, netPaise: 0, pendingDebitPaise: 0, count: 0 };
   for (const t of txns) {
-    if (t.dayKey !== dayKey) continue;
+    if (t.dayKey !== dayKey || t.hidden) continue;
     if (t.status === 'pending' && t.direction === 'debit' && t.kind === 'normal') s.pendingDebitPaise += t.amountPaise;
     if (t.status !== 'confirmed') continue;
     if (t.kind === 'reversal' || t.kind === 'self_transfer') continue;
@@ -50,7 +50,7 @@ export const monthStart = (dayKey: string) => `${dayKey.slice(0, 7)}-01`;
 export function categoryBreakdown(txns: Transaction[], fromDay: string, toDay: string): { categoryId: string; paise: Paise }[] {
   const m = new Map<string, number>();
   for (const t of txns) {
-    if (t.status !== 'confirmed' || t.kind === 'reversal' || t.kind === 'self_transfer') continue;
+    if (t.hidden || t.status !== 'confirmed' || t.kind === 'reversal' || t.kind === 'self_transfer') continue;
     if (t.dayKey < fromDay || t.dayKey > toDay) continue;
     if (t.direction === 'debit') m.set(t.categoryId, (m.get(t.categoryId) ?? 0) + t.amountPaise);
     else if (t.kind === 'refund') m.set(t.categoryId, (m.get(t.categoryId) ?? 0) - t.amountPaise);
@@ -59,6 +59,15 @@ export function categoryBreakdown(txns: Transaction[], fromDay: string, toDay: s
 }
 
 export interface Budget { monthlyPaise: Paise; dailyLimitPaise?: Paise }
+
+/**
+ * What can still be spent today without breaking the monthly budget: today's share of what was left this
+ * morning, minus what has already gone out today. Negative means today's share is used up.
+ */
+export function safeToSpendToday(budget: { remainingPaise: Paise; daysLeft: number }, spentTodayPaise: Paise): { allowancePaise: Paise; leftPaise: Paise } {
+  const allowancePaise = Math.max(0, Math.floor((budget.remainingPaise + spentTodayPaise) / Math.max(1, budget.daysLeft)));
+  return { allowancePaise, leftPaise: allowancePaise - spentTodayPaise };
+}
 
 export interface Dashboard {
   today: DaySummary;
@@ -78,6 +87,7 @@ export function buildDashboard(txns: Transaction[], now: Date, budget?: Budget):
   const today = summarizeDay(txns, todayKey);
   const yesterday = summarizeDay(txns, addDays(todayKey, -1));
   const m = summarizeRange(txns, monthStart(todayKey), todayKey);
+  const shown = txns.filter((t) => !t.hidden);
   const [y, mo] = todayKey.split('-').map(Number);
   const dim = new Date(Date.UTC(y!, mo!, 0)).getUTCDate();
   const daysLeft = dim - Number(todayKey.slice(8)) + 1;
@@ -94,8 +104,8 @@ export function buildDashboard(txns: Transaction[], now: Date, budget?: Budget):
       safeDailyPaise: Math.max(0, Math.floor((budget.monthlyPaise - m.expensePaise) / daysLeft)),
     } : null,
     last7Days: Array.from({ length: 7 }, (_, i) => summarizeDay(txns, addDays(todayKey, i - 6))),
-    recent: [...txns].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)).slice(0, 8),
-    pendingCount: txns.filter((t) => t.status === 'pending').length,
-    reviewCount: txns.filter((t) => t.needsReview && t.status === 'confirmed').length,
+    recent: [...shown].sort(newestFirst).slice(0, 8),
+    pendingCount: shown.filter((t) => t.status === 'pending').length,
+    reviewCount: shown.filter((t) => t.needsReview && t.status === 'confirmed').length,
   };
 }

@@ -1,3 +1,4 @@
+import { newestFirst } from './normalize';
 import type { Paise, Transaction } from './types';
 
 export interface MonthRow { month: string; debitPaise: Paise; creditPaise: Paise; count: number }
@@ -21,7 +22,7 @@ export interface HistoryAnalysis {
   avgDebitPerActiveDayPaise: Paise;
 }
 
-const counted = (t: Transaction) => t.status === 'confirmed' && t.kind !== 'reversal' && t.kind !== 'self_transfer';
+const counted = (t: Transaction) => !t.hidden && t.status === 'confirmed' && t.kind !== 'reversal' && t.kind !== 'self_transfer';
 const dayNo = (k: string) => Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10)) / 86_400_000;
 
 /** Everything the "your history" screen shows, in one pass over all transactions. Uses the same "what counts" rule as summarizeDay. */
@@ -78,7 +79,7 @@ export interface CategoryReportRow {
 export function categoryReport(txns: Transaction[], fromDay: string | null, toDay: string | null): CategoryReportRow[] {
   const rows = new Map<string, CategoryReportRow>();
   for (const t of txns) {
-    if (t.status !== 'confirmed' || t.kind === 'reversal' || t.kind === 'self_transfer') continue;
+    if (!counted(t)) continue;
     if (fromDay && t.dayKey < fromDay) continue;
     if (toDay && t.dayKey > toDay) continue;
     const r = rows.get(t.categoryId) ?? { categoryId: t.categoryId, debitPaise: 0, creditPaise: 0, count: 0, groups: [], txns: [] };
@@ -86,7 +87,7 @@ export function categoryReport(txns: Transaction[], fromDay: string | null, toDa
     r.count++; r.txns.push(t); rows.set(t.categoryId, r);
   }
   for (const r of rows.values()) {
-    r.txns.sort((a, b) => (a.occurredAt < b.occurredAt ? 1 : -1));
+    r.txns.sort(newestFirst);
     const g = new Map<string, CategoryGroup>();
     for (const t of r.txns) {
       const key = t.merchant.trim().toLowerCase();

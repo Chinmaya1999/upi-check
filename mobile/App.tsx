@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { Text, View } from 'react-native';
+import { Alert, AppState, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -8,12 +8,15 @@ import { NavigationContainer, DefaultTheme, DarkTheme } from '@react-navigation/
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { ThemeProvider, useTheme } from './src/theme';
 import { StoreProvider } from './src/data/store';
-import { loadProfile, unlock, type Profile } from './src/data/session';
-import { getToken } from './src/data/api';
+import { clearProfile, loadProfile, unlock, type Profile } from './src/data/session';
+import { clearToken, getToken, logout, onSessionExpired } from './src/data/api';
+import { setAvatarLocal } from './src/data/avatar';
 import { TabBar } from './src/navigation/TabBar';
 import { SplashScreen } from './src/screens/SplashScreen';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
+import { PlanProvider, usePlan } from './src/data/plan';
+import { PlannerScreen } from './src/screens/PlannerScreen';
 import { TransactionsScreen } from './src/screens/TransactionsScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
 import { DailyScreen } from './src/screens/DailyScreen';
@@ -26,7 +29,6 @@ import * as db from './src/data/db';
 import { HistoryIntro } from './src/screens/HistoryIntro';
 import { HistoryScreen } from './src/screens/HistoryScreen';
 import { SMS_ENABLED } from './src/config';
-import { AppState } from 'react-native';
 
 const Tab = createBottomTabNavigator();
 const EmptyScreen = () => null;
@@ -38,6 +40,10 @@ function Main({ profile, setProfile, signOut }: { profile: Profile; setProfile: 
   // First launch after install: analyse the whole SMS history and show it. Existing users (already have data) skip it.
   const [intro, setIntro] = useState<'check' | 'show' | 'hide'>('check');
   const [history, setHistory] = useState(false);
+  const [planner, setPlanner] = useState(false);
+  // Signed in now: load this account's Plus status.
+  const { refresh: refreshPlan } = usePlan();
+  useEffect(() => { refreshPlan().catch(() => {}); }, [refreshPlan]);
   useEffect(() => {
     if (!ready || intro !== 'check') return;
     (async () => {
@@ -64,28 +70,40 @@ function Main({ profile, setProfile, signOut }: { profile: Profile; setProfile: 
     <Animated.View style={[{ flex: 1, backgroundColor: colors.bg }, fadeS]}>
       <NavigationContainer theme={{ ...(isDark ? DarkTheme : DefaultTheme), colors: { ...(isDark ? DarkTheme : DefaultTheme).colors, background: colors.bg, card: colors.card, text: colors.text, border: colors.border, primary: colors.brand } }}>
         <Tab.Navigator tabBar={(p) => <TabBar {...p} />} screenOptions={{ headerShown: false, animation: 'shift' }}>
-          <Tab.Screen name="Home">{({ navigation }) => <HomeScreen profile={profile} onAdd={() => setAdding(true)} onSeeAll={() => navigation.navigate('Transactions')} onProfile={() => navigation.navigate('Profile')} />}</Tab.Screen>
+          <Tab.Screen name="Home">{({ navigation }) => <HomeScreen profile={profile} onAdd={() => setAdding(true)} onSeeAll={() => navigation.navigate('Transactions')} onProfile={() => navigation.navigate('Profile')} onBudgets={() => navigation.navigate('Budgets')} onReports={() => navigation.navigate('Analytics')} onPlanner={() => setPlanner(true)} />}</Tab.Screen>
           <Tab.Screen name="Transactions" component={TransactionsScreen} />
           <Tab.Screen name="Add" component={EmptyScreen} listeners={{ tabPress: (e) => { e.preventDefault(); setAdding(true); } }} />
           <Tab.Screen name="Analytics">{() => <DailyScreen onHistory={() => setHistory(true)} />}</Tab.Screen>
-          <Tab.Screen name="Profile">{({ navigation }) => <ProfileScreen profile={profile} onProfile={setProfile} onSignOut={signOut} onBudgets={() => navigation.navigate('Budgets')} />}</Tab.Screen>
+          <Tab.Screen name="Profile">{({ navigation }) => <ProfileScreen profile={profile} onProfile={setProfile} onSignOut={signOut} onBudgets={() => navigation.navigate('Budgets')} onPlanner={() => setPlanner(true)} />}</Tab.Screen>
           <Tab.Screen name="Budgets" component={BudgetsScreen} />
         </Tab.Navigator>
       </NavigationContainer>
       <AddTransactionModal visible={adding} onClose={() => setAdding(false)} />
       <HistoryScreen visible={history} onClose={() => setHistory(false)} />
+      <PlannerScreen visible={planner} onClose={() => setPlanner(false)} />
     </Animated.View>
   );
 }
 
-function Locked({ onUnlock }: { onUnlock: () => void }) {
+function Locked({ onUnlock, onSignOut }: { onUnlock: () => void; onSignOut: () => void }) {
   const { colors } = useTheme();
-  const attempt = useCallback(async () => { if (await unlock()) onUnlock(); }, [onUnlock]);
+  const { reset } = useStore();
+  const attempt = useCallback(async () => { if (await unlock().catch(() => false)) onUnlock(); }, [onUnlock]);
+  // The way out when the phone's fingerprint or screen lock no longer works: erase, then log in again.
+  const leave = () => Alert.alert('Sign out?', 'This erases the data on this phone, including goals, bills and debts, and anything not yet backed up.', [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Sign out', style: 'destructive', onPress: async () => {
+      try {
+        await logout().catch(() => {});
+        await clearToken(); setAvatarLocal(null); await reset(); await clearProfile(); onSignOut();
+      } catch (e) { Alert.alert('Could not sign out', (e as Error).message); }
+    } },
+  ]);
   useEffect(() => { attempt(); }, [attempt]);
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 16 }}>
       <Text style={{ color: colors.text, fontSize: 22, fontWeight: '800' }}>PaisaDuniya is locked</Text>
-      <View style={{ width: '100%' }}><Button title="Unlock" onPress={attempt} /></View>
+      <View style={{ width: '100%', gap: 10 }}><Button title="Unlock" onPress={attempt} /><Button title="Sign out" variant="ghost" onPress={leave} /></View>
     </View>
   );
 }
@@ -98,16 +116,25 @@ function Root() {
   // A profile without a server session (e.g. created before accounts existed) must log in once.
   const [needsLogin, setNeedsLogin] = useState(false);
 
+  const { refresh: refreshPlan } = usePlan();
   useEffect(() => {
-    (async () => { const p = await loadProfile(); setNeedsLogin(!!p && !(await getToken())); setProfile(p); })();
+    (async () => { const p = await loadProfile(); setNeedsLogin(!!p && !(await getToken())); if (!p?.biometricLock) setLocked(false); setProfile(p); })();
   }, []);
+  // The server ended the session (signed out everywhere, password reset): ask for the password again.
+  useEffect(() => onSessionExpired(() => { setNeedsLogin(true); refreshPlan().catch(() => {}); }), [refreshPlan]);
+  const signOut = useCallback(() => { setProfile(null); setNeedsLogin(false); setLocked(false); refreshPlan().catch(() => {}); }, [refreshPlan]);
+  // Switching the lock on from Profile must not lock the screen the user is already on.
+  const updateProfile = useCallback((p: Profile) => { setLocked(false); setProfile(p); }, []);
   const done = useCallback(() => setSplash(false), []);
   // Re-lock when the app has been in the background for more than 30 seconds.
   const leftAt = useRef(0);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (st) => {
       if (st === 'background') leftAt.current = Date.now();
-      else if (st === 'active' && leftAt.current && Date.now() - leftAt.current > 30_000) { setLocked(true); leftAt.current = 0; }
+      else if (st === 'active') {
+        if (leftAt.current && Date.now() - leftAt.current > 30_000) setLocked(true);
+        leftAt.current = 0;
+      }
     });
     return () => sub.remove();
   }, []);
@@ -115,8 +142,8 @@ function Root() {
   let body: React.ReactNode;
   if (splash || profile === undefined) body = <SplashScreen onDone={done} />;
   else if (!profile || needsLogin) body = <OnboardingScreen startAtForm={needsLogin} onDone={(p) => { setProfile(p); setNeedsLogin(false); setLocked(false); }} />;
-  else if (profile.biometricLock && locked) body = <Locked onUnlock={() => setLocked(false)} />;
-  else body = <Main profile={profile} setProfile={setProfile} signOut={() => { setProfile(null); setLocked(false); }} />;
+  else if (profile.biometricLock && locked) body = <Locked onUnlock={() => setLocked(false)} onSignOut={signOut} />;
+  else body = <Main profile={profile} setProfile={updateProfile} signOut={signOut} />;
 
   return (
     <View style={{ flex: 1, backgroundColor: splash ? '#101827' : colors.bg }}>
@@ -131,9 +158,9 @@ export default function App() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <ThemeProvider>
-          <StoreProvider>
+          <StoreProvider><PlanProvider>
             <Root />
-          </StoreProvider>
+          </PlanProvider></StoreProvider>
         </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

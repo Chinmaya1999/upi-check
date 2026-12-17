@@ -47,7 +47,7 @@ export function AnalyticsHeader() {
       const where = kind === 'csv'
         ? await saveReportFile(`${report.fileBase}.csv`, toCsv(report), 'text/csv')
         : await saveReportFile(`${report.fileBase}.html`, toHtml(report), 'text/html');
-      Alert.alert('Report saved ✅', `${where}\n\nFind it in your Files app under Downloads → Paisa.${kind === 'html' ? '\nOpen it in a browser and choose Print → Save as PDF.' : ''}`);
+      Alert.alert('Report saved', `${where}\n\nFind it in your Files app under Downloads → Paisa.${kind === 'html' ? '\nOpen it in a browser and choose Print → Save as PDF.' : ''}`);
     } catch (e) { Alert.alert('Could not save report', (e as Error).message); } finally { setBusy(null); }
   };
   const enter = (i: number) => (reduce ? undefined : FadeInDown.delay(60 + i * 80).duration(450));
@@ -125,7 +125,7 @@ export function AnalyticsHeader() {
         <Card style={{ gap: space.md }}>
           <View>
             <Eyebrow>Download report</Eyebrow>
-            <Text style={{ color: colors.textMuted, fontSize: 13, marginTop: 6, lineHeight: 19 }}>{report.title} · {report.count} transactions of spend and credit.</Text>
+            <Text style={{ color: colors.textMuted, fontSize: 13, marginTop: 6, lineHeight: 19 }}>{report.title} · {report.count} {report.count === 1 ? 'transaction' : 'transactions'}</Text>
           </View>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             {([['csv', 'document-text', 'Spreadsheet (CSV)'], ['html', 'print', 'Printable / PDF']] as const).map(([k, icon, label]) => (
@@ -138,7 +138,7 @@ export function AnalyticsHeader() {
               </View>
             ))}
           </View>
-          <Tap onPress={() => Share.share({ message: toText(report), title: report.title })} label="Share summary"
+          <Tap onPress={() => { Share.share({ message: toText(report), title: report.title }).catch(() => {}); }} label="Share summary"
             style={{ flexDirection: 'row', gap: 8, justifyContent: 'center', alignItems: 'center', paddingVertical: 12 }}>
             <Ionicons name="share-social" size={18} color={colors.textMuted} /><Text style={{ color: colors.textMuted, fontWeight: '700' }}>Share summary</Text>
           </Tap>

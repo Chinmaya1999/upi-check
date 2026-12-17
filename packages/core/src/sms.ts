@@ -4,17 +4,36 @@ import { dayKeyOf } from './normalize';
 export interface SmsMessage { id: string | number; address: string; body: string; date: number }
 export interface AppNotification { id: string; pkg: string; title: string; text: string; postedAt: number }
 
-const NOT_A_TXN = /\b(otp|one[- ]time|verification code|will be (?:debited|credited)|has been requested|request(?:ed)? (?:money|from)|collect request|declined|failed|unsuccessful|reversed|not (?:been )?(?:debited|credited)|if not (?:done|you)|minimum (?:amount )?due|total (?:amount )?due|payment due|bill (?:of|for)|statement|e-?mandate|autopay|reminder|offer|cashback offer|apply now|click|loan|emi due|kyc|unlock|pre-?approved|approval|flat rs\.?\s?[\d,]+\s+cashback|check now|eligible|limit (?:of|up to|upto))\b/i;
+const NOT_A_TXN = /\b(otp|one[- ]time|verification code|(?:will|would|shall) be (?:auto[- ]?)?(?:debited|credited)|to be (?:auto[- ]?)?debited|has been requested|request(?:ed)? (?:money|from)|collect request|declined|failed|unsuccessful|reversed|not (?:been )?(?:debited|credited)|minimum (?:amount )?due|total (?:amount )?due|payment due|reminder|offer|cashback offer|apply now|click|emi due|kyc|unlock|pre-?approved|approval|flat rs\.?\s?[\d,]+\s+cashback|check now|eligible|(?:reversal|refund) request|refund\b(?:[^.]|\.(?=\s?\d)){0,80}\b(?:initiated|requested|being processed))\b/i;
+/** Words that turn up in mandate/loan adverts and also in real debit alerts ("debited towards loan EMI"): they reject a message only when it reports no completed debit. */
+const NOT_A_TXN_UNLESS_DEBITED = /\b(visit|statement|e-?mandate|autopay|bill (?:of|for)|loan|limit (?:of|up to|upto))\b/i;
+const COMPLETED_DEBIT = /\b(?:debited|spent|withdrawn)\b/i;
+/** "If the txn failed, money is credited back": a footer about something that has not happened. */
+const IF_FAILED = /\b(?:if|in case)\b[^.]{0,60}\b(?:fail(?:ed|s)?|unsuccessful|declined)\b[^.]*/gi;
+/** A failed payment whose money has actually come back. */
+function isReversalCredit(message: string): boolean {
+  const body = message.replace(IF_FAILED, ' ');
+  return /\b(?:failed|unsuccessful|declined|reversed|reversal)\b/i.test(body) && /\b(?:credited|refunded|reversed)\b/i.test(body) &&
+    !/\b(?:(?:will|would|shall|to) be|if (?:the )?(?:amount )?(?:is |was )?debited|not (?:been )?(?:debited|credited|reversed)|initiated)\b/i.test(body);
+}
+/** True when the wording says no money has (yet) moved, or it is an advert. */
+function isNotATxn(body: string): boolean {
+  const stated = body.replace(IF_FAILED, ' ');
+  const text = isReversalCredit(body) ? stated.replace(/\b(?:failed|unsuccessful|declined|reversed)\b/gi, ' ') : stated;
+  return NOT_A_TXN.test(text) || (NOT_A_TXN_UNLESS_DEBITED.test(text) && !COMPLETED_DEBIT.test(text));
+}
 const DEBIT_WORDS = /\b(debited|debit|dr|spent|sent|paid|withdrawn|purchase|purchased|deducted|transferred to|trf to)\b/i;
 const CREDIT_WORDS = /\b(credited|credit(?:ed)? to|cr|received|deposited|refund(?:ed)?)\b/i;
-// (?!…) rejects shorthand like "Rs.5L" / "Rs.2K" / "Rs.1Cr", which are marketing figures, not real amounts.
-const AMOUNT = /(?:rs\.?:?|inr|₹)\s*([\d,]+(?:\.\d{1,2})?)(?![\d,]*\s?(?:l|k|cr|lakh|lac|crore)\b)/i;
+// (?!…) rejects shorthand like "Rs.5L" / "Rs.2K" / "Rs.1Cr", which are marketing figures, not real amounts. With paise
+// written out ("1,000.50 Cr") the "Cr" is the credit marker. \b keeps "Rs" inside a word ("users 2") from counting.
+const AMOUNT = /(?:\brs\.?:?|\binr|₹)\s*(?:([\d,]+\.\d{2})(?!\d)(?!\s?(?:l|k|lakh|lac|crore)\b)|([\d,]+(?:\.\d)?)(?![\d,]|\.\d)(?!\s?(?:l|k|cr|lakh|lac|crore)\b))/i;
 
 /** SBI-style alerts carry no currency mark: "debited by 150.0", "credited for 900.00". */
 const BARE_AMOUNT = /\b(?:debited|credited)\s+(?:by|for|with)\s+([\d,]+(?:\.\d{1,2})?)\b/i;
 /** The transaction amount in a bank SMS (digits as written, may contain commas), or null. */
 function findAmount(text: string): string | null {
-  return text.match(AMOUNT)?.[1] ?? text.match(BARE_AMOUNT)?.[1] ?? null;
+  const m = text.match(AMOUNT);
+  return m?.[1] ?? m?.[2] ?? text.match(BARE_AMOUNT)?.[1] ?? null;
 }
 
 /** Sender IDs like "AX-HDFCBK", "VM-SBIUPI", "JD-ICICIT-S"; personal numbers are ignored. */
@@ -26,13 +45,15 @@ export function looksLikeBankSender(address: string): boolean {
  *  ("Txn ID", "Order #") and registration/policy receipts do not, so they are not counted. */
 const TXN_ANCHOR = /\b(?:a\/c|ac(?:ct?)?|account|card|upi|vpa|imps|neft|rtgs|atm)\b|\bx{2,}\d{3,4}\b|\*{2,}\d{3,4}/i;
 /** Promotions, bonuses, receipts and phishing that merely contain "credited"/"debit" and an amount. */
-const FAKE_HINT = /\b(?:won|winner|lottery|prize|congratulations|claim|gift|click here|update your kyc|(?:will be )?(?:blocked|suspended)|bit\.ly|tinyurl|sale|discount|cashback|bonus|redeem|rewards?|points?|vouchers?|coupons?|promo|promo code|use code|coupon code|code:|use [A-Z0-9]{5,}|shop now|visit|t&c|worth|checkout|benefit|exclusive|warranty|exchange|birthday|off on|min(?:imum)?\s+(?:purchase|order|rs)|order\s*#|enjoy|receipt no)\b/i;
+const FAKE_HINT = /\b(?:won|winner|lottery|prize|congratulations|claim|gift|click here|update your kyc|(?:will be )?(?:blocked|suspended)|bit\.ly|tinyurl|sale|discount|cashback|bonus|redeem|rewards?|points?|vouchers?|coupons?|promo|promo code|use code|coupon code|code:|shop now|t&c|worth|checkout|benefit|exclusive|warranty|exchange|birthday|off on|min(?:imum)?\s+(?:purchase|order|rs)|order\s*#|enjoy|receipt no)\b/i;
+/** "use SAVE50": case-sensitive, so that "use NetBanking" in a bank footer does not count. */
+const PROMO_CODE = /\b[Uu][Ss][Ee] (?=[A-Z0-9]*[A-Z])[A-Z0-9]{5,}\b/;
 const LINK = /https?:\/\/|\bwww\.|\b[a-z0-9-]+\.(?:io|ltd|co|com|in|me)\/|\bbit\.ly/i;
 const MASKED_ACCOUNT = /\b(?:\ba\/c|\bac(?:ct?)?\b|\baccount|\bcard)\W{0,6}(?:no\.?\W{0,3})?(?:x+|\*+|\.+)?\s?\d{3,4}\b/i;
 /** True for a completed debit/credit alert on the user's account. Everything else (promos, OTPs, receipts, chats) is false. */
 export function isGenuineTxnText(text: string): boolean {
   const body = text.replace(/\s+/g, ' ').trim();
-  if (NOT_A_TXN.test(body) || FAKE_HINT.test(body) || !TXN_ANCHOR.test(body) || !findAmount(body)) return false;
+  if (isNotATxn(body) || FAKE_HINT.test(body) || PROMO_CODE.test(body) || !TXN_ANCHOR.test(body) || !findAmount(body)) return false;
   // A link is fine only when the message names a masked account (real alerts); promos with links never do.
   return !LINK.test(body) || MASKED_ACCOUNT.test(body);
 }
@@ -48,6 +69,12 @@ function detectDirection(text: string): TxnDirection | null {
   return d < c ? 'debit' : 'credit';
 }
 
+/** The "Avl Bal Rs.x" figure a bank SMS may end with. */
+export function balanceFromSms(body: string): number | undefined {
+  const bal = body.match(/(?:(?:avl|avail(?:able)?|total|clear)\.?\s*bal(?:ance)?(?:\s+is)?|\bbal(?=\s*:))\W{0,6}(?:rs\.?|inr|₹)?\s*([\d,]+(?:\.\d{1,2})?)/i)?.[1];
+  return bal ? Math.round(parseFloat(bal.replace(/,/g, '')) * 100) : undefined;
+}
+
 function toIso(ms: number) { return new Date(ms).toISOString(); }
 
 /** Turns one bank SMS into a RawTransaction, or null when it is not a completed debit/credit alert. */
@@ -61,7 +88,8 @@ export function parseBankSms(m: SmsMessage): RawTransaction | null {
   const main = balIdx > 0 ? body.slice(0, balIdx) : body;
   const amtText = findAmount(main);
   if (!amtText) return null;
-  const direction = detectDirection(main);
+  const reversal = isReversalCredit(body);
+  const direction = reversal ? 'credit' : detectDirection(main);
   if (!direction) return null;
 
   const last4 = body.match(/(?:\ba\/c|\bac(?:ct?)?\b|\baccount|\bcard)\W{0,6}(?:no\.?\W{0,3})?(?:x+|\*+|\.+)?\s?(\d{3,4})\b/i)?.[1];
@@ -70,12 +98,14 @@ export function parseBankSms(m: SmsMessage): RawTransaction | null {
   // Debits name the payee after "to"; credits name the payer after "from". (A bank's own name follows the other word.)
   const nameAfter = (w: string) => body.match(new RegExp(`\\b${w}\\s+(?:vpa\\s+)?(?!a\\/c|your|account|\\d)([A-Za-z0-9 &.'-]{2,40}?)(?=\\s+(?:on|ref|upi|via|using|\\(|-|at)\\b|[.,(]|$)`, 'i'))?.[1]?.trim();
   const name = direction === 'debit' ? nameAfter('to') ?? nameAfter('at') : nameAfter('from');
-  const bal = body.match(/(?:avl|avail(?:able)?|total|clear)\.?\s*bal(?:ance)?\W{0,6}(?:rs\.?|inr|₹)?\s*([\d,]+(?:\.\d{1,2})?)/i)?.[1];
+  const balancePaise = balanceFromSms(body);
   const isUpi = /\bupi\b/i.test(body) || !!vpa || !!ref;
 
+  // The engine tells refunds and reversals apart by these words, so they must survive the rebuilt narration.
+  const tag = direction !== 'credit' ? null : reversal ? 'reversal' : /\brefund(?:ed)?\b/i.test(body) ? 'refund' : null;
   const narration = isUpi && ref && (name || vpa)
-    ? `UPI/${ref}/${name ?? vpa!.split('@')[0]}/${vpa ?? ''}`
-    : body;
+    ? `UPI/${ref}/${name ?? vpa!.split('@')[0]}/${vpa ?? ''}${tag ? `/${tag}` : ''}`
+    : tag === 'reversal' ? `${body} (reversal)` : body;
 
   return {
     source: 'sms',
@@ -86,7 +116,7 @@ export function parseBankSms(m: SmsMessage): RawTransaction | null {
     direction,
     narration,
     reference: ref,
-    balancePaise: bal ? Math.round(parseFloat(bal.replace(/,/g, '')) * 100) : undefined,
+    balancePaise,
     original: { address: m.address, body: m.body, date: m.date },
   };
 }
@@ -189,7 +219,7 @@ export function parseAppNotification(n: AppNotification): RawTransaction | null 
     source: 'notification',
     sourceRecordId: `ntf:${n.id}`,
     accountId: `app:${app}`,
-    amount: amt[1]!.replace(/,/g, ''),
+    amount: (amt[1] ?? amt[2])!.replace(/,/g, ''),
     date: toIso(n.postedAt),
     direction,
     narration: `UPI/${name}`,
@@ -271,6 +301,9 @@ export function attributeApps(all: Transaction[]): { update: Transaction[]; remo
     update.set(hit.id, {
       ...cur,
       paymentApp: a.paymentApp,
+      // What the user did to the app-only record must survive its removal.
+      ...(a.hidden ? { hidden: true } : {}),
+      ...(a.edited && !cur.edited ? { edited: true, merchant: a.merchant, categoryId: a.categoryId, needsReview: a.needsReview } : {}),
       sources: [...new Set([...cur.sources, ...a.sources])],
       originals: [...cur.originals, ...a.originals],
     });
@@ -285,7 +318,7 @@ export interface AppDayRow { app: PaymentApp; debitPaise: number; creditPaise: n
 export function summarizeDayByApp(txns: Transaction[], dayKey: string): AppDayRow[] {
   const rows = new Map<PaymentApp, AppDayRow>();
   for (const t of txns) {
-    if (t.dayKey !== dayKey || t.status !== 'confirmed' || t.kind === 'reversal' || t.kind === 'self_transfer') continue;
+    if (t.dayKey !== dayKey || t.hidden || t.status !== 'confirmed' || t.kind === 'reversal' || t.kind === 'self_transfer') continue;
     const r = rows.get(t.paymentApp) ?? { app: t.paymentApp, debitPaise: 0, creditPaise: 0, count: 0 };
     if (t.direction === 'debit') r.debitPaise += t.amountPaise; else r.creditPaise += t.amountPaise;
     r.count++;

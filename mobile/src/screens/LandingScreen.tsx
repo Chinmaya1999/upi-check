@@ -117,7 +117,7 @@ export function LandingScreen({ onStart }: { onStart: () => void }) {
         </Animated.View>
 
         <Animated.View entering={enter(1100)} style={{ flexDirection: 'row', justifyContent: 'space-around', marginTop: 28, paddingHorizontal: 20 }}>
-          {[['30+', 'banks'], ['100%', 'on your phone'], ['₹0', 'to use']].map(([a, b]) => (
+          {[['30+', 'banks'], ['0', 'PINs or passwords'], ['₹0', 'to start']].map(([a, b]) => (
             <View key={b} style={{ alignItems: 'center' }}>
               <Text style={{ color: '#fff', fontSize: 26, fontWeight: '800', letterSpacing: -0.5 }}>{a}</Text>
               <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 12.5 }}>{b}</Text>
@@ -143,7 +143,7 @@ export function LandingScreen({ onStart }: { onStart: () => void }) {
       <LinearGradient colors={['rgba(8,8,23,0)', 'rgba(8,8,23,0.95)', '#080817']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 40, paddingHorizontal: 22, paddingBottom: insets.bottom + 16 }}>
         <Animated.View entering={enter(1500)}>
           <ShimmerCta onPress={onStart} />
-          <Text style={{ color: 'rgba(255,255,255,0.5)', fontSize: 12.5, textAlign: 'center', marginTop: 12 }}>Your data stays on this device. No UPI PIN, ever.</Text>
+          <Text style={{ color: 'rgba(255,255,255,0.5)', fontSize: 12.5, textAlign: 'center', marginTop: 12 }}>SMS is read on your phone. No UPI PIN, ever.</Text>
         </Animated.View>
       </LinearGradient>
     </View>

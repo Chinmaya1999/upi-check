@@ -1,4 +1,4 @@
-import type { Transaction } from '@upi/core';
+import { newestFirst, type Transaction } from '@upi/core';
 import { bankOf } from './banks';
 
 const WINDOW_MS = 3 * 60_000;
@@ -12,7 +12,8 @@ const brand = (t: Transaction) => bankOf(t).id.split(':')[0]!;
  * Returns the survivors that changed and the ids to delete.
  */
 export function dedupeNear(all: Transaction[]): { update: Transaction[]; remove: string[] } {
-  const live = all.filter((t) => t.status !== 'failed' && !t.accountId.startsWith('app:'));
+  // Entries typed by hand are never collapsed: two cash payments of the same amount are two payments.
+  const live = all.filter((t) => t.status !== 'failed' && !t.accountId.startsWith('app:') && !t.sources.every((s) => s === 'manual'));
   const groups = new Map<string, Transaction[]>();
   for (const t of live) {
     const k = `${brand(t)}|${t.direction}|${t.amountPaise}`;
@@ -22,7 +23,7 @@ export function dedupeNear(all: Transaction[]): { update: Transaction[]; remove:
   const changed = new Map<string, Transaction>();
   for (const list of groups.values()) {
     if (list.length < 2) continue;
-    list.sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
+    list.sort((a, b) => newestFirst(b, a));
     const survivors: Transaction[] = [];
     for (const t of list) {
       const at = Date.parse(t.occurredAt);
@@ -31,10 +32,13 @@ export function dedupeNear(all: Transaction[]): { update: Transaction[]; remove:
         !(s.reference && t.reference && s.reference !== t.reference));
       if (!twin) { survivors.push(t); continue; }
       const i = survivors.indexOf(twin);
-      const rich = t.reference && !twin.reference ? t : twin; // keep the record that has the bank reference
+      // Keep what the user corrected; otherwise the record that has the bank reference.
+      const rich = !!t.edited !== !!twin.edited ? (t.edited ? t : twin) : t.reference && !twin.reference ? t : twin;
       const other = rich === t ? twin : t;
       const merged: Transaction = {
         ...rich,
+        hidden: rich.hidden || other.hidden,
+        edited: rich.edited || other.edited,
         reference: rich.reference ?? other.reference,
         paymentApp: rich.paymentApp !== 'unknown' ? rich.paymentApp : other.paymentApp,
         sources: [...new Set([...rich.sources, ...other.sources])],

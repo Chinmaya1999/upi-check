@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Card, Tap } from '../components/ui';
 import { SyncCard } from '../components/SyncCard';
 import { CategoriesScreen } from './CategoriesScreen';
+import { ReportsScreen } from './ReportsScreen';
 import { AnalyticsHeader } from '../components/AnalyticsHeader';
 
 const APP_LABEL: Record<PaymentApp, string> = { ...PAYMENT_APP_NAMES, unknown: 'Bank / other' };
@@ -17,6 +18,7 @@ const dayLabel = (k: string) => new Date(`${k}T12:00:00+05:30`).toLocaleDateStri
 /** Per-day debit / credit, split by the payment app that made the payment. */
 export function DailyScreen({ onHistory }: { onHistory?: () => void }) {
   const [cats, setCats] = useState(false);
+  const [report, setReport] = useState(false);
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { txns } = useStore();
@@ -40,6 +42,7 @@ export function DailyScreen({ onHistory }: { onHistory?: () => void }) {
       <Text style={{ color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.8, paddingHorizontal: space.lg }}>Reports</Text>
       {txns.length ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.lg, gap: 8 }}>
+          {chip('document-text', 'Report builder', () => setReport(true))}
           {chip('pie-chart', 'EMI · SIP · Salary · Categories', () => setCats(true))}
           {onHistory ? chip('calendar', 'Full history', onHistory) : null}
         </ScrollView>
@@ -85,6 +88,7 @@ export function DailyScreen({ onHistory }: { onHistory?: () => void }) {
       )}
     />
     <CategoriesScreen visible={cats} onClose={() => setCats(false)} />
+    <ReportsScreen visible={report} onClose={() => setReport(false)} />
     </View>
   );
 }

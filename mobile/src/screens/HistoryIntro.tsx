@@ -39,7 +39,7 @@ export function HistoryIntro({ onFinish }: { onFinish: (openHistory: boolean) =>
     } catch (e) { setMsg((e as Error).message); setPhase('done'); }
   };
   const start = async () => {
-    if (!(await hasSmsPermission()) && !(await requestSmsPermission())) { setPhase('blocked'); return; }
+    if (!(await hasSmsPermission().catch(() => false)) && !(await requestSmsPermission().catch(() => false))) { setPhase('blocked'); return; }
     scan();
   };
   // Back from system settings with the permission granted: go straight to the scan.

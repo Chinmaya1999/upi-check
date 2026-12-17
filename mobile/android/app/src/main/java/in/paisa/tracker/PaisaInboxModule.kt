@@ -3,6 +3,7 @@ package `in`.paisa.tracker
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.ClipData
 import android.content.ContentValues
 import android.content.Context
 import android.media.AudioAttributes
@@ -42,7 +43,8 @@ class PaisaInboxModule(private val ctx: ReactApplicationContext) : ReactContextB
         while (c.moveToNext()) {
           val addr = c.getString(1) ?: ""
           // Chats with people (plain phone numbers) are never bank alerts: skip them here so a huge inbox stays light on memory.
-          if (PERSONAL_NUMBER.matches(addr)) continue
+          // Email-to-SMS senders ("x@y.com") are not registered bank headers: a common way to fake an alert.
+          if (PERSONAL_NUMBER.matches(addr) || '@' in addr) continue
           val m = Arguments.createMap()
           m.putString("id", c.getString(0))
           m.putString("address", addr)
@@ -105,18 +107,63 @@ class PaisaInboxModule(private val ctx: ReactApplicationContext) : ReactContextB
     LiveNotification.postAlert(ctx, title, body, id, sound, level)
   }
 
+  /** For sign-out: forgets captured notifications, widget totals and reminders, and removes posted notifications. */
+  @ReactMethod
+  fun clearDeviceData() {
+    synchronized(PaisaNotificationListener.LOCK) {
+      ctx.getSharedPreferences(PaisaNotificationListener.PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+    }
+    val sp = ctx.getSharedPreferences(PaisaWidgetProvider.PREFS, Context.MODE_PRIVATE)
+    val alerts = sp.getBoolean("txnNotify", true)
+    // "signedOut" stops payment capture until the app shows totals for a signed-in user again.
+    // Screenshot blocking goes back to its default (on) for whoever signs in next.
+    sp.edit().clear().putBoolean("txnNotify", alerts).putBoolean("signedOut", true).apply()
+    PaisaReminders.arm(ctx) // nothing stored any more, so this only cancels
+    NotificationManagerCompat.from(ctx).cancelAll()
+    PaisaWidgetProvider.refresh(ctx)
+  }
+
+  /** Replaces every pending bill reminder and summary. */
+  @ReactMethod
+  fun scheduleReminders(json: String) {
+    try { PaisaReminders.save(ctx, json) } catch (_: Exception) { /* reminders are optional */ }
+  }
+
+  /** Saves the report to Downloads, then opens the share sheet for it (Android 10 and newer). */
+  @ReactMethod
+  fun shareReport(name: String, content: String, mime: String, subject: String, promise: Promise) {
+    try {
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) throw IllegalStateException("Sharing needs Android 10 or newer. Use Save instead.")
+      val uri = writeDownload(name, content, mime)
+      val send = Intent(Intent.ACTION_SEND).setType(mime)
+        .putExtra(Intent.EXTRA_STREAM, uri).putExtra(Intent.EXTRA_SUBJECT, subject)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      send.clipData = ClipData.newRawUri(name, uri)
+      ctx.startActivity(Intent.createChooser(send, subject).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION))
+      promise.resolve("Downloads/Paisa/$name")
+    } catch (e: Exception) {
+      promise.reject("E_SHARE", e.message, e)
+    }
+  }
+
+  @androidx.annotation.RequiresApi(Build.VERSION_CODES.Q)
+  private fun writeDownload(name: String, content: String, mime: String): Uri {
+    val values = ContentValues().apply {
+      put(MediaStore.Downloads.DISPLAY_NAME, name)
+      put(MediaStore.Downloads.MIME_TYPE, mime)
+      put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Paisa")
+    }
+    val uri = ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: throw IllegalStateException("Could not create file")
+    ctx.contentResolver.openOutputStream(uri)?.use { it.write(content.toByteArray(Charsets.UTF_8)) }
+    return uri
+  }
+
   /** Saves a report into the public Downloads folder and returns where it went. */
   @ReactMethod
   fun saveReport(name: String, content: String, mime: String, promise: Promise) {
     try {
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        val values = ContentValues().apply {
-          put(MediaStore.Downloads.DISPLAY_NAME, name)
-          put(MediaStore.Downloads.MIME_TYPE, mime)
-          put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Paisa")
-        }
-        val uri = ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: throw IllegalStateException("Could not create file")
-        ctx.contentResolver.openOutputStream(uri)?.use { it.write(content.toByteArray(Charsets.UTF_8)) }
+        writeDownload(name, content, mime)
         promise.resolve("Downloads/Paisa/$name")
       } else {
         val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Paisa").apply { mkdirs() }

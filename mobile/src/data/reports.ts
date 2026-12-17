@@ -1,9 +1,14 @@
-import { CATEGORIES, formatINR, summarizeRange, categoryBreakdown, type Transaction } from '@upi/core';
+import { newestFirst, CATEGORIES, formatINR, summarizeRange, categoryBreakdown, type Transaction } from '@upi/core';
 import { PERIOD_LABEL, periodRange, type Period } from './budgets';
 
 const cat = (id: string) => CATEGORIES.find((c) => c.id === id)?.label ?? id;
 const rs = (paise: number) => (paise / 100).toFixed(2);
-const csv = (v: string | number) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+/** Merchant names and SMS text come from outside: a cell starting like a formula is quoted so a spreadsheet shows it as text. */
+const csv = (v: string | number) => {
+  let s = String(v ?? '');
+  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = `'${s}`;
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
 const fmtDay = (k: string) => new Date(`${k}T12:00:00+05:30`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 
 export interface Report { period: Period; from: string; to: string; title: string; fileBase: string; spent: number; received: number; net: number; count: number; rows: Transaction[]; top: { label: string; paise: number }[] }
@@ -13,26 +18,27 @@ export function buildReport(txns: Transaction[], period: Period, now: Date): Rep
   const sum = summarizeRange(txns, from, to);
   const rows = txns
     .filter((t) => t.dayKey >= from && t.dayKey <= to && t.status === 'confirmed' && t.kind !== 'reversal' && t.kind !== 'self_transfer')
-    .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
+    .sort((a, b) => newestFirst(b, a));
   return {
-    period, from, to, rows, spent: sum.expensePaise, received: sum.incomePaise + sum.refundPaise, net: sum.netPaise, count: sum.count,
+    period, from, to, rows, spent: sum.expensePaise, received: sum.incomePaise, net: sum.netPaise, count: sum.count, // refunds are already taken off `spent`
     title: `${PERIOD_LABEL[period]} report · ${from === to ? fmtDay(from) : `${fmtDay(from)} – ${fmtDay(to)}`}`,
     fileBase: `PaisaDuniya-${period}-report-${to}`,
     top: categoryBreakdown(txns, from, to).slice(0, 5).map((c) => ({ label: cat(c.categoryId), paise: c.paise })),
   };
 }
 
+const sheet = (rows: (string | number)[][]) => '\uFEFF' + rows.map((row) => row.map(csv).join(',')).join('\n');
+const HEAD = ['Date', 'Time', 'Type', 'Amount (₹)', 'Merchant', 'Category', 'Paid via', 'Reference', 'Details'];
+const rowOf = (t: Transaction) => [
+  t.dayKey, new Date(t.occurredAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' }),
+  t.direction === 'debit' ? 'Debit' : 'Credit', rs(t.amountPaise), t.merchant, cat(t.categoryId), t.paymentApp, t.reference ?? '', t.narration,
+];
+export const rowsToCsv = (txns: Transaction[], intro: (string | number)[][] = []) =>
+  sheet([...intro, ...(intro.length ? [[]] : []), HEAD, ...[...txns].sort((a, b) => newestFirst(b, a)).map(rowOf)]);
+
 /** Opens cleanly in Excel / Google Sheets. */
 export function toCsv(r: Report): string {
-  const head = [
-    ['PaisaDuniya', r.title], ['Total spent (₹)', rs(r.spent)], ['Total received (₹)', rs(r.received)], ['Net (₹)', rs(r.net)], ['Transactions', r.count], [],
-    ['Date', 'Time', 'Type', 'Amount (₹)', 'Merchant', 'Category', 'Paid via', 'Reference', 'Details'],
-  ];
-  const body = r.rows.map((t) => [
-    t.dayKey, new Date(t.occurredAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' }),
-    t.direction === 'debit' ? 'Debit' : 'Credit', rs(t.amountPaise), t.merchant, cat(t.categoryId), t.paymentApp, t.reference ?? '', t.narration,
-  ]);
-  return '﻿' + [...head, ...body].map((row) => row.map(csv).join(',')).join('\n');
+  return rowsToCsv(r.rows, [['PaisaDuniya', r.title], ['Total spent (₹)', rs(r.spent)], ['Total received (₹)', rs(r.received)], ['Net (₹)', rs(r.net)], ['Transactions', r.count]]);
 }
 
 /** Printable HTML — open in a browser and "Print → Save as PDF". */
@@ -47,6 +53,6 @@ table{width:100%;border-collapse:collapse}th,td{padding:8px;border-bottom:1px so
 }
 
 export function toText(r: Report): string {
-  return [`📊 ${r.title}`, '', `Spent: ${formatINR(r.spent)}`, `Received: ${formatINR(r.received)}`, `Net: ${r.net < 0 ? '−' : ''}${formatINR(Math.abs(r.net))}`, `Transactions: ${r.count}`,
+  return [r.title, '', `Spent: ${formatINR(r.spent)}`, `Received: ${formatINR(r.received)}`, `Net: ${r.net < 0 ? '−' : ''}${formatINR(Math.abs(r.net))}`, `Transactions: ${r.count}`,
     ...(r.top.length ? ['', 'Top categories:', ...r.top.map((c) => `• ${c.label}: ${formatINR(c.paise)}`)] : [])].join('\n');
 }

@@ -4,10 +4,18 @@ export type Period = 'day' | 'week' | 'month';
 export const PERIODS: Period[] = ['day', 'week', 'month'];
 export const PERIOD_LABEL: Record<Period, string> = { day: 'Daily', week: 'Weekly', month: 'Monthly' };
 export type Limits = Record<Period, number | null>; // paise
-export interface Prefs { alerts: boolean; sound: boolean; warnAt80: boolean }
-export interface Notif { id: number; at: number; title: string; body: string; period: Period; level: 'warn' | 'over' }
+export interface Prefs {
+  alerts: boolean; sound: boolean; warnAt80: boolean; warnAt50: boolean;
+  /** Alert on any payment of at least this much; 0 = off. */
+  largePaise: number;
+  salary: boolean; dueReminders: boolean; dailySummary: boolean; weeklySummary: boolean;
+  /** No sound and no scheduled reminders between 10 pm and 7 am. */
+  quiet: boolean;
+}
+export interface Notif { id: number; at: number; title: string; body: string; period: Period | 'extra'; level: 'warn' | 'over' }
 
-export const DEFAULT_PREFS: Prefs = { alerts: true, sound: true, warnAt80: true };
+export const DEFAULT_PREFS: Prefs = { alerts: true, sound: true, warnAt80: true, warnAt50: false, largePaise: 0, salary: true, dueReminders: true, dailySummary: false, weeklySummary: false, quiet: false };
+export const isQuiet = (prefs: Prefs, at: Date) => prefs.quiet && (at.getHours() >= 22 || at.getHours() < 7);
 
 /** Weeks run Monday → Sunday (IST day keys). */
 export function weekStart(dayKey: string): string {
@@ -58,6 +66,8 @@ export function dueAlerts(st: BudgetStatus[], now: Date, prefs: Prefs): PendingA
         title: `${PERIOD_LABEL[s.period]} budget at ${s.pct}%`,
         body: `Only ${formatINR(s.limit - s.spent)} left of your ${name} budget of ${formatINR(s.limit)}.`,
       });
+    } else if (prefs.warnAt50 && s.pct >= 50 && s.pct < 80) {
+      out.push({ key: `${s.period}:${from}:half`, period: s.period, level: 'warn', title: `${PERIOD_LABEL[s.period]} budget half used`, body: `${formatINR(s.spent)} of ${formatINR(s.limit)} spent.` });
     }
   }
   return out;

@@ -16,7 +16,7 @@ export function SyncCard() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
-  const check = useCallback(async () => { setSms(await hasSmsPermission()); setNtf(await notificationAccessEnabled()); }, []);
+  const check = useCallback(async () => { try { setSms(await hasSmsPermission()); setNtf(await notificationAccessEnabled()); } catch { /* shown as not granted */ } }, []);
   const [blocked, setBlocked] = useState(false);
   useEffect(() => { check(); }, [check]);
 

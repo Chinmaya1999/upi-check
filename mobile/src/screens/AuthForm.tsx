@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import { BackHandler, KeyboardAvoidingView, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -29,7 +29,7 @@ export function AuthForm({ initial, onDone, onBack }: { initial: 'login' | 'regi
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
-  const { pullFromServer, pushToServer } = useStore();
+  const { signIn } = useStore();
   const [mode, setMode] = useState<Mode>(initial);
   const [busy, setBusy] = useState(false);
   const [formErr, setFormErr] = useState<string | null>(null);
@@ -50,18 +50,23 @@ export function AuthForm({ initial, onDone, onBack }: { initial: 'login' | 'regi
   useEffect(() => { if (wait <= 0) return; const t = setTimeout(() => setWait(wait - 1), 1000); return () => clearTimeout(t); }, [wait]);
 
   const go = (m: Mode) => { setMode(m); setErr({}); setFormErr(null); setOtp(''); };
+  // Android back steps back through the form instead of closing the app.
+  useEffect(() => {
+    if (mode !== 'verify' && mode !== 'forgot' && mode !== 'reset') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { go(mode === 'verify' ? 'register' : 'login'); return true; });
+    return () => sub.remove();
+  }, [mode]);
   const run = async (fn: () => Promise<void>) => {
     setBusy(true); setFormErr(null);
     try { await fn(); } catch (ex) { setFormErr((ex as Error).message); } finally { setBusy(false); }
   };
 
-  /** Token + profile saved, server data pulled, local data pushed — then into the app. */
+  /** Signed in and backup restored, profile saved, then into the app. */
   const finish = async (r: api.AuthResult) => {
-    await api.setToken(r.token);
+    await signIn(r);
     setAvatarLocal(r.user.avatar);
     const p: Profile = { name: r.user.name, contact: r.user.contact, email: r.user.email, phone: r.user.phone, biometricLock: bio && bioOk, createdAt: new Date().toISOString() };
     await saveProfile(p);
-    try { await pullFromServer(); await pushToServer(); } catch { /* shown in Profile; the account itself is fine */ }
     onDone(p);
   };
 

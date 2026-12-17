@@ -10,7 +10,7 @@ import { join } from 'node:path';
 
 const dir = mkdtempSync(join(tmpdir(), 'paisa-test-'));
 const DB = join(dir, 't.db');
-const PORT = 4300 + Math.floor(Math.random() * 500);
+const PORT = 21000 + Math.floor(Math.random() * 500); // each test file has its own range
 const U = `http://127.0.0.1:${PORT}`;
 const ADMIN_PW = 'admin-test-password-1';
 let proc;
@@ -253,7 +253,7 @@ test('production without a mail login refuses to pretend an OTP was sent', async
     assert.equal(r.status, 503);
     assert.match((await r.json()).error, /not set up/);
     const f = await fetch(`http://127.0.0.1:${port}/auth/forgot`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'nomail@example.com' }) });
-    assert.equal(f.status, 200);   // forgot stays uniform (no account enumeration) — it only errors when an account exists and mail is down
+    assert.equal(f.status, 503);   // same answer whether or not the account exists (no enumeration)
   } finally { p2.kill(); }
 });
 

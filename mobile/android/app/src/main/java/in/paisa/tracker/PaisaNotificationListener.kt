@@ -64,14 +64,16 @@ class PaisaNotificationListener : NotificationListenerService() {
         }
         // A Truecaller transaction card is always a credit or a debit: green amount = credit, any other colour = debit.
         if (colors.isNotEmpty()) sign = if (colors.any { signOfColor(it) == "+" }) "+" else "-"
-        android.util.Log.i("PAISATC", "sign=$sign colors=${colors.joinToString { Integer.toHexString(it) }}")
         val signedTitle = if (sign != null && !title.trimStart().startsWith("+") && !title.trimStart().startsWith("-") && !title.trimStart().startsWith("−")) "$sign $title" else title
         if (all.isNotEmpty()) items.add(signedTitle to all.joinToString(" | "))
       } catch (_: Throwable) { }
     }
+    if (getSharedPreferences(PaisaWidgetProvider.PREFS, Context.MODE_PRIVATE).getBoolean("signedOut", false)) return
     val sp = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     for ((t, body) in items) {
-      if (t.isBlank() && body.isBlank()) continue
+      // Keep only money messages: personal chats and OTPs from the SMS app are never written to the phone's storage.
+      val line = "$t $body"
+      if (!MONEY.containsMatchIn(line) || OTP.containsMatchIn(line)) continue
       // Update widgets / lock-screen card right away, even when the app is closed. The app recomputes exactly on next sync.
       try { LiveTotals.parseNotification(sbn.packageName, t, body)?.let { LiveTotals.record(this, it, sbn.postTime) } } catch (_: Exception) { }
       synchronized(LOCK) {
@@ -114,6 +116,9 @@ class PaisaNotificationListener : NotificationListenerService() {
     const val PREFS = "paisa_notifs"
     const val KEY = "buf"
     val LOCK = Any()
+    /** Must stay at least as broad as the amount and OTP rules in packages/core/src/sms.ts, or payments get dropped. */
+    private val MONEY = Regex("""(?:rs\.?:?|inr|₹)\s*[\d,]|\b(?:debited|credited)\s+(?:by|for|with)\s+[\d,]""", RegexOption.IGNORE_CASE)
+    private val OTP = Regex("""\b(?:otp|one[- ]time|verification code)\b""", RegexOption.IGNORE_CASE)
     /** Keep in step with APP_PACKAGES in packages/core/src/sms.ts. */
     val PACKAGES = setOf(
       // UPI & wallets

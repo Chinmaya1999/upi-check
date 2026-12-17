@@ -7,12 +7,13 @@ import { useTheme, space } from '../theme';
 import { Button } from '../components/ui';
 import { LandingScreen } from './LandingScreen';
 import type { Profile } from '../data/session';
+import { SMS_ENABLED } from '../config';
 import { AuthForm } from './AuthForm';
 
 const PAGES = [
-  { icon: 'pie-chart', title: 'All your money, one view', body: 'Daily income and spending across every bank and UPI app, calculated from real transactions — not guesses.' },
-  { icon: 'shield-checkmark', title: 'You stay in control', body: 'We only read data you consent to: bank data through RBI’s Account Aggregator framework, statements you import, and alerts you allow. Revoke any time.' },
-  { icon: 'lock-closed', title: 'What we never ask for', body: 'Never your UPI PIN, OTP, bank password, or payment-app login. We don’t read other apps’ private data or use Accessibility scraping.' },
+  { icon: 'pie-chart', title: 'All your money, one view', body: 'Daily income and spending across your banks and UPI apps, worked out from your own transactions.' },
+  { icon: 'shield-checkmark', title: 'You stay in control', body: SMS_ENABLED ? 'With your permission, the app reads bank SMS and payment-app notifications on this phone. You can turn either off in Android settings.' : 'With your permission, the app reads payment-app notifications on this phone. You can turn this off in Android settings.' },
+  { icon: 'lock-closed', title: 'What we never ask for', body: 'Never your UPI PIN, OTP, bank password or payment-app login. We don’t use Accessibility to read your screen.' },
 ] as const;
 
 export function OnboardingScreen({ onDone, startAtForm = false }: { onDone: (p: Profile) => void; startAtForm?: boolean }) {

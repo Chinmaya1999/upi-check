@@ -3,7 +3,10 @@ import { ActivityIndicator, Alert, FlatList, SectionList, Text, TextInput, View 
 import Animated, { FadeInRight, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { addDays, dayKeyOf, formatINR, type Transaction } from '@upi/core';
+import { newestFirst, addDays, dayKeyOf, filterTxns, formatINR, type Transaction } from '@upi/core';
+import { FilterSheet, NO_MORE, countMore, describeMore, toFilter, type MoreFilters } from '../components/FilterSheet';
+import { rowsToCsv } from '../data/reports';
+import { shareReportFile } from '../data/inbox';
 import { weekStart } from '../data/budgets';
 import { useTheme, space, radius } from '../theme';
 import { useStore } from '../data/store';
@@ -48,18 +51,24 @@ function rangeBounds(r: Range, now: Date, day: string | null): { from: string; t
   return null;
 }
 
-interface BankCard { bank: Bank; list: Transaction[]; d: number; c: number; last: string }
+interface BankCard { bank: Bank; list: Transaction[]; d: number; c: number; last: Transaction }
 
 export function TransactionsScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
-  const { txns: allTxns, ready, now, removeTxn } = useStore();
+  const { txns: visible, hidden, ready, now } = useStore();
+  const [more, setMore] = useState<MoreFilters>(NO_MORE);
+  const [sheet, setSheet] = useState(false);
+  const allTxns = more.showHidden ? hidden : visible;
   const [range, setRange] = useState<Range>('today');
   const [exporting, setExporting] = useState(false);
   const [day, setDay] = useState<string | null>(null);
   const bounds = rangeBounds(range, now, day);
-  const txns = useMemo(() => (bounds ? allTxns.filter((t) => t.dayKey >= bounds.from && t.dayKey <= bounds.to) : allTxns), [allTxns, bounds?.from, bounds?.to]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Typed dates in the filter sheet replace the date chips.
+  // Half-typed dates are ignored rather than silently widening the list to all time.
+  const custom = !!(toFilter(more).from || toFilter(more).to);
+  const txns = useMemo(() => filterTxns(allTxns, { ...toFilter(more), ...(custom || !bounds ? {} : bounds) }), [allTxns, more, custom, bounds?.from, bounds?.to]); // eslint-disable-line react-hooks/exhaustive-deps
   const days = useMemo(() => { const have = new Set(allTxns.map((t) => t.dayKey)); const today = dayKeyOf(now); return Array.from({ length: 45 }, (_, i) => { const k = addDays(today, -i); return { k, has: have.has(k) }; }); }, [allTxns, now]);
   const [filter, setFilter] = useState<Filter>('all');
   const [bankId, setBankId] = useState<string | null>(null);
@@ -70,11 +79,11 @@ export function TransactionsScreen() {
     const m = new Map<string, BankCard>();
     for (const t of txns) {
       const b = bankOf(t);
-      const c = m.get(b.id) ?? { bank: b, list: [], d: 0, c: 0, last: '' };
+      const c = m.get(b.id) ?? { bank: b, list: [], d: 0, c: 0, last: t };
       c.list.push(t); m.set(b.id, c);
     }
-    return [...m.values()].map((c) => { const s = sum(c.list); return { ...c, d: s.d, c: s.c, last: c.list.reduce((a, t) => (t.occurredAt > a ? t.occurredAt : a), '') }; })
-      .sort((a, b) => b.last.localeCompare(a.last));
+    return [...m.values()].map((c) => { const s = sum(c.list); return { ...c, d: s.d, c: s.c, last: [...c.list].sort(newestFirst)[0]! }; })
+      .sort((a, b) => newestFirst(a.last, b.last));
   }, [txns]);
   const selected = banks.find((b) => b.bank.id === bankId) ?? null;
 
@@ -84,7 +93,7 @@ export function TransactionsScreen() {
       .filter((t) => !selected || bankOf(t).id === selected.bank.id)
       .filter((t) => filter === 'all' || t.direction === filter)
       .filter((t) => !needle || t.merchant.toLowerCase().includes(needle) || (t.reference ?? '').includes(needle) || t.narration.toLowerCase().includes(needle) || bankOf(t).name.toLowerCase().includes(needle))
-      .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
+      .sort(newestFirst);
     const days = new Map<string, Transaction[]>();
     for (const t of rows) (days.get(t.dayKey) ?? days.set(t.dayKey, []).get(t.dayKey)!).push(t);
     return { rows, data: [...days].map(([k, list]) => ({ key: k, title: dayTitle(k), data: list, ...sum(list) })) };
@@ -96,10 +105,10 @@ export function TransactionsScreen() {
     if (exporting) return;
     setExporting(true);
     try {
-      const rangeLabel = RANGES.find((r) => r.id === range)!.label;
-      const span = bounds ? (bounds.from === bounds.to ? fmtDate(bounds.from) : `${fmtDate(bounds.from)} to ${fmtDate(bounds.to)}`) : 'every transaction on record';
-      const filters = [selected ? `Bank: ${selected.bank.name}` : null, filter !== 'all' ? `Type: ${filter === 'debit' ? 'Debit only' : 'Credit only'}` : null, q.trim() ? `Search: "${q.trim()}"` : null].filter(Boolean) as string[];
-      const rows = [...sections.rows].sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
+      const rangeLabel = custom ? 'Custom dates' : RANGES.find((r) => r.id === range)!.label;
+      const span = custom ? `${more.from || 'start'} to ${more.to || 'today'}` : bounds ? (bounds.from === bounds.to ? fmtDate(bounds.from) : `${fmtDate(bounds.from)} to ${fmtDate(bounds.to)}`) : 'every transaction on record';
+      const filters = [...describeMore(more), selected ? `Bank: ${selected.bank.name}` : null, filter !== 'all' ? `Type: ${filter === 'debit' ? 'Debit only' : 'Credit only'}` : null, q.trim() ? `Search: "${q.trim()}"` : null].filter(Boolean) as string[];
+      const rows = [...sections.rows].sort((a, b) => newestFirst(b, a));
       const stamp = new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' });
       const pdf = buildPdf({
         title: 'Transactions report',
@@ -119,6 +128,12 @@ export function TransactionsScreen() {
     } catch (e) {
       Alert.alert('Could not create the PDF', (e as Error).message);
     } finally { setExporting(false); }
+  };
+
+  const exportCsv = async () => {
+    try {
+      await shareReportFile(`PaisaDuniya-transactions-${dayKeyOf(now)}-${Date.now() % 100000}.csv`, rowsToCsv(sections.rows), 'text/csv', 'PaisaDuniya transactions');
+    } catch (e) { Alert.alert('Could not export', (e as Error).message); }
   };
 
   const bankStrip = (
@@ -152,12 +167,21 @@ export function TransactionsScreen() {
   const header = (
     <View style={{ gap: space.sm, paddingTop: insets.top + space.sm, paddingBottom: space.sm, backgroundColor: colors.bg }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text style={{ color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.8 }}>Transactions</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={{ flex: 1, color: colors.text, fontSize: 28, fontWeight: '800', letterSpacing: -0.8 }}>Transactions</Text>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Tap onPress={() => setSheet(true)} label="More filters" style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, height: 38, borderRadius: 19, backgroundColor: colors.card }}>
+          <Ionicons name="options-outline" size={17} color={colors.text} />
+          {countMore(more) ? <Text style={{ color: colors.brand, fontWeight: '800' }}>{countMore(more)}</Text> : null}
+        </Tap>
+        <Tap onPress={exportCsv} label="Share these transactions as a spreadsheet" style={{ justifyContent: 'center', paddingHorizontal: 12, height: 38, borderRadius: 19, backgroundColor: colors.card }}>
+          <Text style={{ color: colors.text, fontWeight: '800', fontSize: 13 }}>CSV</Text>
+        </Tap>
         <Tap onPress={exportPdf} disabled={exporting} label="Download these transactions as PDF"
           style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 38, borderRadius: 19, backgroundColor: colors.brand }}>
           {exporting ? <ActivityIndicator size="small" color={colors.onBrand} /> : <Ionicons name="download-outline" size={17} color={colors.onBrand} />}
           <Text style={{ color: colors.onBrand, fontWeight: '800', fontSize: 13 }}>PDF</Text>
         </Tap>
+        </View>
       </View>
       {banks.length > 0 && bankStrip}
       <View style={{ marginHorizontal: -space.lg }}>
@@ -244,7 +268,8 @@ export function TransactionsScreen() {
           </TxnShell>
         )}
       />
-      <TxnDetail t={open} onClose={() => setOpen(null)} onDelete={open?.sources.length === 1 && open.sources[0] === 'manual' ? async () => { await removeTxn(open.id); setOpen(null); } : undefined} />
+      <TxnDetail t={open} onClose={() => setOpen(null)} />
+      <FilterSheet visible={sheet} value={more} onChange={setMore} onClose={() => setSheet(false)} />
     </View>
   );
 }

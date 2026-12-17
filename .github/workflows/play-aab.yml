@@ -5,11 +5,25 @@ name: Play Store AAB
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   aab:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      - name: Check upload-key secrets
+        env:
+          KS: ${{ secrets.PLAY_UPLOAD_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.PLAY_UPLOAD_STORE_PASSWORD }}
+          ALIAS: ${{ secrets.PLAY_UPLOAD_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.PLAY_UPLOAD_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KS" ] || [ -z "$KS_PASS" ] || [ -z "$ALIAS" ] || [ -z "$KEY_PASS" ]; then
+            echo "::error title=Missing Play upload key::Add PLAY_UPLOAD_KEYSTORE_B64, PLAY_UPLOAD_STORE_PASSWORD, PLAY_UPLOAD_KEY_ALIAS and PLAY_UPLOAD_KEY_PASSWORD under Settings > Secrets and variables > Actions"
+            exit 1
+          fi
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }

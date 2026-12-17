@@ -6,13 +6,15 @@ import { useTheme, space } from '../theme';
 import { useStore } from '../data/store';
 import { Card, Tap } from '../components/ui';
 import { Avatar } from '../components/Avatar';
+import { PremiumScreen } from '../components/Plus';
+import { usePlan } from '../data/plan';
 import { setAvatarLocal } from '../data/avatar';
 import { EditProfile } from './EditProfile';
 import { FeedbackModal } from './FeedbackModal';
 import { SyncCard } from '../components/SyncCard';
-import { clearProfile, saveProfile, type Profile } from '../data/session';
+import { clearProfile, saveProfile, unlock, type Profile } from '../data/session';
 import * as api from '../data/api';
-import { API_URL } from '../config';
+import { API_URL, APP_VERSION } from '../config';
 import { secureScreenEnabled, setSecureScreen, ensureNotifyPermission, lockScreenCardEnabled, paymentNotificationsEnabled, setLockScreenCard, setPaymentNotifications } from '../data/inbox';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -43,11 +45,13 @@ function Row({ icon, tint, title, sub, right, onPress, danger, first }: { icon: 
     return onPress ? <Tap onPress={onPress} label={title}>{inner}</Tap> : inner;
 }
 
-export function ProfileScreen({ profile, onProfile, onSignOut, onBudgets }: { profile: Profile; onProfile: (p: Profile) => void; onSignOut: () => void; onBudgets?: () => void }) {
+export function ProfileScreen({ profile, onProfile, onSignOut, onBudgets, onPlanner }: { profile: Profile; onProfile: (p: Profile) => void; onSignOut: () => void; onBudgets?: () => void; onPlanner: () => void }) {
   const { colors, mode, setMode } = useTheme();
   const insets = useSafeAreaInsets();
   const { reset, txns, server, pushToServer } = useStore();
   const [editing, setEditing] = useState(false);
+  const [premium, setPremium] = useState(false);
+  const { plan } = usePlan();
   const [sources, setSources] = useState(false);
   const [feedback, setFeedback] = useState(false);
   const [secure, setSecure] = useState(true);
@@ -65,6 +69,8 @@ export function ProfileScreen({ profile, onProfile, onSignOut, onBudgets }: { pr
     } },
   ]);
 
+  const LOCAL_ONLY = 'Goals, bills, debts, net worth and category budgets are stored only on this phone and will be erased.';
+  const askSignOut = () => Alert.alert('Sign out?', LOCAL_ONLY, [{ text: 'Cancel', style: 'cancel' }, { text: 'Sign out', style: 'destructive', onPress: () => { signOut().catch((e) => Alert.alert('Could not sign out', (e as Error).message)); } }]);
   const signOut = async () => {
     const ok = await pushToServer(); // never leave unsynced data behind
     if (!ok && !(await new Promise<boolean>((res) => Alert.alert('Backup failed', 'Some data could not be uploaded and will be lost if you sign out. Sign out anyway?', [
@@ -73,6 +79,13 @@ export function ProfileScreen({ profile, onProfile, onSignOut, onBudgets }: { pr
     await api.clearToken(); setAvatarLocal(null); await reset(); await clearProfile(); onSignOut();
   };
 
+
+  // Turning the lock on or off needs the fingerprint or screen lock, so a borrowed unlocked phone cannot remove it.
+  const setLock = async (v: boolean) => {
+    if (!(await unlock().catch(() => false))) { if (v) Alert.alert('Lock not turned on', 'Set up a screen lock or fingerprint on this phone, then try again.'); return; }
+    const p = { ...profile, biometricLock: v };
+    await saveProfile(p); onProfile(p);
+  };
 
   const backup = server.state === 'error' ? (server.offline ? 'Offline — will back up later' : 'Backup failed') : server.state === 'syncing' ? 'Backing up…' : server.at ? `Backed up ${new Date(server.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Signed in';
   const backupColor = server.state === 'error' ? colors.expense : colors.income;
@@ -115,6 +128,12 @@ export function ProfileScreen({ profile, onProfile, onSignOut, onBudgets }: { pr
         <Row icon="mail" tint="#3B82F6" title="Email & password" sub={profile.email ?? 'Add an email to recover your account'} onPress={() => setEditing(true)} />
       </Section>
 
+      <PremiumScreen visible={premium} onClose={() => setPremium(false)} />
+      <Section title="Planning">
+        {plan.enabled || plan.premiumUntil ? <Row first icon="star" tint="#F5A524" title="PaisaDuniya Plus" sub={plan.premiumUntil && plan.premiumUntil > Date.now() ? 'Active' : 'Forecast, health score, Ask and report export'} onPress={() => setPremium(true)} /> : null}
+        <Row first={!(plan.enabled || plan.premiumUntil)} icon="calendar" tint="#10B981" title="Money planner" sub="Ask, calendar, goals, bills, debts and net worth" onPress={onPlanner} />
+      </Section>
+
       <Section title="Appearance">
         <View style={{ padding: 14, gap: 10 }}>
           <View style={{ flexDirection: 'row', backgroundColor: colors.bg, borderRadius: 14, padding: 4 }}>
@@ -138,9 +157,9 @@ export function ProfileScreen({ profile, onProfile, onSignOut, onBudgets }: { pr
       </Section>
 
       <Section title="Privacy & security">
-        <Row first icon="finger-print" tint="#10B981" title="Biometric lock" sub="Ask for fingerprint or face when opening" right={toggle(profile.biometricLock, 'Biometric lock', async (v) => { const p = { ...profile, biometricLock: v }; await saveProfile(p); onProfile(p); })} />
+        <Row first icon="finger-print" tint="#10B981" title="Biometric lock" sub="Ask for fingerprint or face when opening" right={toggle(profile.biometricLock, 'Biometric lock', (v) => { setLock(v).catch((e) => Alert.alert('Could not change the lock', (e as Error).message)); })} />
         <Row icon="eye-off" tint="#6366F1" title="Hide in recents & screenshots" sub="Keeps balances out of the app switcher" right={toggle(secure, 'Hide app in recents and block screenshots', (v) => { setSecure(v); setSecureScreen(v); })} />
-        <Row icon="phone-portrait" tint="#EF4444" title="Sign out of all devices" sub="Use this if a phone is lost or stolen" onPress={() => Alert.alert('Sign out everywhere?', 'Every phone signed in to your account, including this one, will be logged out.', [
+        <Row icon="phone-portrait" tint="#EF4444" title="Sign out of all devices" sub="Use this if a phone is lost or stolen" onPress={() => Alert.alert('Sign out everywhere?', 'Every phone signed in to your account, including this one, will be logged out. Goals, bills and debts stored on this phone will be erased.', [
           { text: 'Cancel', style: 'cancel' },
           { text: 'Sign out all', style: 'destructive', onPress: async () => {
             try { await api.logoutAll(); } catch (e) { Alert.alert('Could not sign out', (e as Error).message); return; }
@@ -163,11 +182,11 @@ export function ProfileScreen({ profile, onProfile, onSignOut, onBudgets }: { pr
       <FeedbackModal visible={feedback} onClose={() => setFeedback(false)} />
 
       <Section title="Session">
-        <Row first icon="log-out" tint="#64748B" title="Sign out" onPress={signOut} />
+        <Row first icon="log-out" tint="#64748B" title="Sign out" onPress={askSignOut} />
         <Row icon="trash" danger title="Delete account & all data" sub="Permanent. Removes everything from this phone and the server" onPress={wipe} />
       </Section>
 
-      <Text style={{ color: colors.textMuted, fontSize: 12, textAlign: 'center' }}>PaisaDuniya 0.7 · Made in India 🇮🇳</Text>
+      <Text style={{ color: colors.textMuted, fontSize: 12, textAlign: 'center' }}>PaisaDuniya {APP_VERSION} · Made in India</Text>
     </ScrollView>
     </View>
   );

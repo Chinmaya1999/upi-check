@@ -36,6 +36,7 @@ class PaisaWidgetProvider : AppWidgetProvider() {
     fun save(context: Context, todayDebit: Long, todayCredit: Long, monthDebit: Long, weekDebit: Long, budgetPct: Int, budgetLabel: String, dayKey: String) {
       context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
         .putLong("todayDebit", todayDebit).putLong("todayCredit", todayCredit).putLong("monthDebit", monthDebit).putLong("weekDebit", weekDebit)
+        .remove("signedOut")
         .putString("budgetLabel", budgetLabel).putInt("budgetPct", budgetPct).putString("dayKey", dayKey).putLong("savedAt", System.currentTimeMillis()).apply()
       refresh(context)
     }

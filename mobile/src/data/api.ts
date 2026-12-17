@@ -1,5 +1,5 @@
 import * as SecureStore from 'expo-secure-store';
-import type { Transaction } from '@upi/core';
+import { redactForUpload, type Transaction } from '@upi/core';
 import { API_URL } from '../config';
 
 const TOKEN_KEY = 'paisa.token.v1';
@@ -12,12 +12,20 @@ export const getToken = async () => { try { return await SecureStore.getItemAsyn
 export const setToken = (t: string) => SecureStore.setItemAsync(TOKEN_KEY, t);
 export const clearToken = () => SecureStore.deleteItemAsync(TOKEN_KEY);
 
+/** Told when the server no longer accepts this phone's session (signed out everywhere, password reset, suspended). */
+const expiredListeners = new Set<() => void>();
+export function onSessionExpired(f: () => void): () => void {
+  expiredListeners.add(f);
+  return () => { expiredListeners.delete(f); };
+}
+
 async function call<T>(method: string, path: string, body?: unknown, auth = true): Promise<T> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 20_000);
   try {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    if (auth) { const t = await getToken(); if (t) headers.Authorization = `Bearer ${t}`; }
+    const sent = auth ? await getToken() : null;
+    if (sent) headers.Authorization = `Bearer ${sent}`;
     let res: Response;
     try {
       res = await fetch(`${API_URL}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: ctl.signal });
@@ -25,6 +33,12 @@ async function call<T>(method: string, path: string, body?: unknown, auth = true
       throw new ApiError("Can't reach the PaisaDuniya server. Check your internet connection and try again.", 0);
     }
     const data = await res.json().catch(() => ({}));
+    // A wrong current password is also a 401; sign-out and delete already clear the session themselves.
+    const ownExit = path === '/me/password' || path === '/auth/logout' || (method === 'DELETE' && path === '/me');
+    if (res.status === 401 && sent && !ownExit && (await getToken()) === sent) {
+      await clearToken().catch(() => {});
+      expiredListeners.forEach((f) => f());
+    }
     if (!res.ok) throw new ApiError((data as { error?: string }).error ?? `Server error (${res.status})`, res.status);
     return data as T;
   } finally { clearTimeout(timer); }
@@ -56,13 +70,15 @@ export const setAvatar = (image: string) => call<{ user: AuthUser }>('PUT', '/me
 export const removeAvatar = () => call<{ user: AuthUser }>('DELETE', '/me/avatar');
 
 const CHUNK = 500;
-/** Raw SMS / notification text stays on the phone: keep the audit trail (source, time) but drop the payload. */
-const redact = (t: Transaction): Transaction => ({ ...t, originals: t.originals.map((o) => (o.source === 'sms' || o.source === 'notification' ? { ...o, payload: null } : o)) });
 /** Idempotent upsert of every transaction (server keeps one row per id), plus explicit deletions. */
 export async function pushTransactions(txns: Transaction[], deleteIds: string[] = []): Promise<void> {
-  for (let i = 0; i < Math.max(txns.length, 1); i += CHUNK) {
-    const last = i + CHUNK >= txns.length;
-    await call('POST', '/transactions/sync', { transactions: txns.slice(i, i + CHUNK).map(redact), deleteIds: last ? deleteIds.slice(0, 1000) : [] });
+  // The server takes at most 1000 of each per request; every deletion has to go, not only the first batch.
+  for (let i = 0, d = 0; i === 0 || i < txns.length || d < deleteIds.length; i += CHUNK, d += CHUNK) {
+    await call('POST', '/transactions/sync', { transactions: txns.slice(i, i + CHUNK).map(redactForUpload), deleteIds: deleteIds.slice(d, d + CHUNK) });
   }
 }
 export const pullTransactions = () => call<{ total: number; transactions: Transaction[] }>('GET', '/transactions?limit=20000');
+
+// PaisaDuniya Plus
+export const checkPlan = () => call<import('./plan').PlanState>('POST', '/billing/check');
+export const startPayment = (plan: string, phone: string) => call<{ url: string }>('POST', '/billing/start', { plan, phone });

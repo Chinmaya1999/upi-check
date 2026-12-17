@@ -1,7 +1,8 @@
 import { categorize } from './categorize';
+import { privateFingerprint } from './privacy';
 import {
   dayKeyOf, detectChannel, detectDirection, extractMerchant, extractReference,
-  normalizeNarration, normalizeStatus, parseAmountPaise, parseDate,
+  newestFirst, normalizeNarration, normalizeStatus, parseAmountPaise, parseDate,
 } from './normalize';
 import type { Consent, IngestResult, RawTransaction, SourceKind, Transaction } from './types';
 
@@ -45,14 +46,28 @@ export function fingerprintOf(t: Pick<Transaction, 'accountId' | 'reference' | '
   return `nr|${t.accountId}|${when}|${t.amountPaise}|${t.direction}|${normalizeNarration(t.narration)}`;
 }
 
-const tokens = (s: string) => new Set(normalizeNarration(s).split(' ').filter((w) => w.length > 2 && !/^\d+$/.test(w)));
+/** Words nearly every bank narration has; sharing one says nothing about the payee. */
+const COMMON_WORDS = new Set('upi imps neft rtgs bank ref txn paid sent received from the your account debited credited payment transfer refund reversal via for'.split(' '));
+const tokens = (s: string) => new Set(normalizeNarration(s).split(' ').filter((w) => w.length > 2 && !/^\d+$/.test(w) && !COMMON_WORDS.has(w)));
 const overlaps = (a: string, b: string) => { const tb = tokens(b); return [...tokens(a)].some((w) => tb.has(w)); };
+
+/** The bank SMS a record came from, as sender, text and arrival time. */
+const smsKeys = (t: Transaction) => t.originals.flatMap((o) => {
+  const p = o.payload as { address?: string; body?: string; date?: number } | null;
+  return p?.address && p.body && p.date ? [`${p.address}|${p.date}|${p.body}`] : [];
+});
 
 /** Steps 8: find the stored transaction this one duplicates, if any. */
 export function findDuplicate(c: Transaction, existing: Transaction[]): Transaction | undefined {
   const same = existing.filter((e) => e.accountId === c.accountId && e.amountPaise === c.amountPaise && e.direction === c.direction);
-  const byFp = same.find((e) => e.fingerprint === c.fingerprint || e.altFingerprints.includes(c.fingerprint));
+  // Restored records carry hashed fingerprints, so compare both sides in that form.
+  const fp = privateFingerprint(c.fingerprint);
+  const byFp = same.find((e) => [e.fingerprint, ...e.altFingerprints].some((x) => privateFingerprint(x) === fp));
   if (byFp) return byFp;
+  // The very same SMS, even if the parser has since learned to read a different reference or narration from it.
+  const mine = smsKeys(c);
+  const bySms = mine.length ? same.find((e) => smsKeys(e).some((k) => mine.includes(k))) : undefined;
+  if (bySms) return bySms;
   if (c.reference) {
     const byRef = same.find((e) => e.reference === c.reference);
     if (byRef) return byRef;
@@ -93,13 +108,16 @@ function classifyRefundOrReversal(t: Transaction, existing: Transaction[]): { t:
   const t0 = new Date(t.occurredAt).getTime();
   const debits = existing.filter((e) =>
     e.direction === 'debit' && e.accountId === t.accountId && !e.linkedTransactionId &&
-    e.amountPaise >= t.amountPaise && new Date(e.occurredAt).getTime() <= t0 &&
+    e.amountPaise >= t.amountPaise && e.status !== 'failed' && new Date(e.occurredAt).getTime() <= t0 &&
     t0 - new Date(e.occurredAt).getTime() <= (isReversal ? 3 : 60) * DAY);
   const orig =
     (t.reference && debits.find((d) => d.reference === t.reference && d.amountPaise === t.amountPaise)) ||
     debits.filter((d) => d.amountPaise === t.amountPaise && (d.merchant === t.merchant || overlaps(d.narration, n)))
-      .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))[0] ||
-    (isReversal ? debits.filter((d) => d.amountPaise === t.amountPaise).sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))[0] : undefined);
+      .sort(newestFirst)[0] ||
+    (isReversal
+      ? debits.filter((d) => d.amountPaise === t.amountPaise).sort(newestFirst)[0]
+      // A partial refund: a bigger purchase from the same payee.
+      : debits.filter((d) => d.kind === 'normal' && d.merchant === t.merchant.replace(/^refund from /i, '')).sort(newestFirst)[0]);
 
   if (isReversal && orig) {
     // Money left and came straight back: neither side is spending or income.

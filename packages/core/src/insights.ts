@@ -1,6 +1,6 @@
 import { CATEGORIES } from './categorize';
 import { formatINR } from './format';
-import { dayKeyOf } from './normalize';
+import { dayKeyOf, newestFirst } from './normalize';
 import { addDays } from './summary';
 import type { Transaction } from './types';
 
@@ -11,7 +11,7 @@ import type { Transaction } from './types';
 export type InsightTone = 'good' | 'info' | 'warn' | 'alert';
 export interface Insight {
   id: string;
-  kind: 'unusual' | 'category' | 'week' | 'month' | 'merchant' | 'peak';
+  kind: 'double' | 'unusual' | 'category' | 'week' | 'month' | 'merchant' | 'peak';
   tone: InsightTone;
   /** Ionicons name */
   icon: string;
@@ -27,7 +27,7 @@ const MIN_UNUSUAL_PAISE = 50_000;     // a payment under Rs 500 is never "unusua
 const MIN_HISTORY = 8;                // payments needed before "typical" means anything
 const UNUSUAL_WINDOW_DAYS = 90;
 
-const isSpend = (t: Transaction) => t.direction === 'debit' && t.status === 'confirmed' && t.kind === 'normal';
+const isSpend = (t: Transaction) => t.direction === 'debit' && t.status === 'confirmed' && t.kind === 'normal' && !t.hidden;
 const sum = (xs: Transaction[]) => xs.reduce((a, t) => a + t.amountPaise, 0);
 const median = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2; };
 const pctChange = (cur: number, prev: number) => Math.round(((cur - prev) / prev) * 100);
@@ -49,7 +49,7 @@ export function buildInsights(all: Transaction[], now: Date = new Date(), max = 
   const candidates = txns.filter((t) => t.dayKey > addDays(today, -7) && t.dayKey <= today).sort((a, b) => b.amountPaise - a.amountPaise);
   for (const t of candidates) {
     if (t.amountPaise < MIN_UNUSUAL_PAISE) continue;
-    const before = txns.filter((o) => o.id !== t.id && o.occurredAt < t.occurredAt && o.dayKey >= addDays(t.dayKey, -UNUSUAL_WINDOW_DAYS));
+    const before = txns.filter((o) => o.id !== t.id && Date.parse(o.occurredAt) < Date.parse(t.occurredAt) && o.dayKey >= addDays(t.dayKey, -UNUSUAL_WINDOW_DAYS));
     if (before.length < MIN_HISTORY) continue;
     const amounts = before.map((o) => o.amountPaise);
     const med = median(amounts);
@@ -66,6 +66,11 @@ export function buildInsights(all: Transaction[], now: Date = new Date(), max = 
     });
     if (out.length >= 2) break;
   }
+
+  // ── Possible double charge: the same payee and amount twice within 10 minutes, with different references. ──
+  const recent = txns.filter((t) => t.dayKey > addDays(today, -3) && t.reference).sort((a, b) => newestFirst(b, a));
+  const twice = recent.find((t, n) => recent.slice(0, n).some((o) => o.amountPaise === t.amountPaise && o.merchant.toLowerCase() === t.merchant.toLowerCase() && o.reference !== t.reference && Date.parse(t.occurredAt) - Date.parse(o.occurredAt) <= 10 * 60_000));
+  if (twice) out.push({ id: `double:${twice.id}`, kind: 'double', tone: 'alert', icon: 'copy', txnId: twice.id, occurredAt: twice.occurredAt, title: `Paid ${twice.merchant} twice?`, detail: `${formatINR(twice.amountPaise)} went out two times within 10 minutes. Check that both were meant.` });
 
   // ── 2. Category that jumped vs the same days last month ──────────────────────────────────────────
   const dom = Number(today.slice(8));
@@ -128,6 +133,6 @@ export function buildInsights(all: Transaction[], now: Date = new Date(), max = 
     out.push({ id: `peak:${wFrom}`, kind: 'peak', tone: 'info', icon: 'calendar', title: `${dk === today ? 'Today is' : DAY_NAMES[dow(dk)]! + ' was'} your biggest spending day this week`, detail: `${formatINR(amt)} across ${txns.filter((t) => t.dayKey === dk).length} payments.` });
   }
 
-  const rank: Record<Insight['kind'], number> = { unusual: 0, category: 1, week: 2, month: 3, merchant: 4, peak: 5 };
+  const rank: Record<Insight['kind'], number> = { double: -1, unusual: 0, category: 1, week: 2, month: 3, merchant: 4, peak: 5 };
   return out.sort((a, b) => rank[a.kind] - rank[b.kind]).slice(0, max);
 }

@@ -52,7 +52,7 @@ object LiveTotals {
   }
 
   fun parseSms(address: String, rawBody: String): Parsed? {
-    if (address.isBlank() || PERSONAL_NUMBER.matches(address) || !LETTERS.containsMatchIn(address)) return null
+    if (address.isBlank() || '@' in address || PERSONAL_NUMBER.matches(address) || !LETTERS.containsMatchIn(address)) return null
     val body = rawBody.replace(Regex("\\s+"), " ").trim()
     if (NOT_A_TXN.containsMatchIn(body) || FAKE_HINT.containsMatchIn(body) || !TXN_ANCHOR.containsMatchIn(body) || (LINK.containsMatchIn(body) && !MASKED_ACCOUNT.containsMatchIn(body))) return null
     val bal = BALANCE.find(body)?.range?.first ?: -1
@@ -97,6 +97,7 @@ object LiveTotals {
   @Synchronized
   fun record(context: Context, p: Parsed, at: Long) {
     val sp = context.getSharedPreferences(PaisaWidgetProvider.PREFS, Context.MODE_PRIVATE)
+    if (sp.getBoolean("signedOut", false)) return
     val now = System.currentTimeMillis()
     // The same payment usually arrives as a bank SMS *and* an app notification (or two bank SMS): count it once.
     val seen = JSONArray(sp.getString("recent", "[]"))

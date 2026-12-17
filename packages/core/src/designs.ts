@@ -10,7 +10,7 @@ export type MotionName = 'smooth' | 'bouncy' | 'snappy' | 'calm' | 'off';
 export type CardStyle = 'elevated' | 'outlined' | 'flat' | 'brutal';
 export type TabBarStyle = 'floating' | 'docked' | 'pill' | 'icons' | 'underline' | 'center';
 /** How the Home screen is composed (not just coloured): the structure of the page itself. */
-export type HomeLayout = 'classic' | 'bento' | 'minimal' | 'compact' | 'focus' | 'deck' | 'timeline';
+export type HomeLayout = 'classic' | 'bento' | 'minimal' | 'compact' | 'focus' | 'deck' | 'timeline' | 'command' | 'gullak';
 /** The big "You spent today" banner: gradient card, flat colour card, bare poster type, or a payment-card look. */
 export type HeroStyle = 'gradient' | 'solid' | 'poster' | 'card';
 /** Transaction lists: one grouped card, a separate card per row, or plain rows with hairlines. */
@@ -266,6 +266,24 @@ const STRUCTURAL: BaseDesign[] = [
     hero: { colors: ['#0B1F4D', '#1F5FD6', '#7FB0FF'], orbs: ['rgba(255,255,255,0.18)', 'rgba(127,176,255,0.24)', 'rgba(255,255,255,0.12)'] },
     shape: { card: 18, control: 12, tab: 22 }, cardStyle: 'outlined', tabBar: 'docked', motion: 'smooth',
     home: 'timeline', heroStyle: 'solid', rows: 'flat', density: 'cozy',
+  },
+  {
+    id: 'prime', name: 'PaisaDuniya Prime', tagline: 'Navy and emerald. Opens with what is safe to spend today, then quick actions and where the money went.',
+    brand: '#10B981', brandLight: '#047857', ...status,
+    dark: { bg: '#07111F', card: '#0F1B2D', cardAlt: '#172640', text: '#F1F6FC', textMuted: '#8A9BB5', border: '#1E3050', skeleton: '#142238', shadow: '#000000' },
+    light: { bg: '#F4F6F9', card: '#FFFFFF', cardAlt: '#E9EEF4', text: '#0B1B33', textMuted: '#5F6F86', border: '#E1E7EF', skeleton: '#E4E9F0', shadow: '#0B1B33' },
+    hero: { colors: ['#0B1F3A', '#0B4A4A', '#047857'], orbs: ['rgba(52,211,153,0.24)', 'rgba(59,130,246,0.22)', 'rgba(167,243,208,0.14)'] },
+    shape: { card: 22, control: 14, tab: 28 }, cardStyle: 'elevated', tabBar: 'floating', motion: 'smooth',
+    home: 'command', heroStyle: 'gradient', rows: 'grouped', density: 'cozy',
+  },
+  {
+    id: 'gullak', name: 'Gullak', tagline: 'Your month is a clay pot that drains as you spend, with a coin for every day. Marigold on deep plum.',
+    brand: '#F5A524', brandLight: '#B45309', ...status,
+    dark: { bg: '#170F1E', card: '#231830', cardAlt: '#31223F', text: '#FFF6E9', textMuted: '#B7A3C2', border: '#3D2C4D', skeleton: '#2A1D38', shadow: '#000000' },
+    light: { bg: '#FFF8EC', card: '#FFFFFF', cardAlt: '#FBECD2', text: '#33202B', textMuted: '#8A6F70', border: '#F1DFC0', skeleton: '#F4E5C9', shadow: '#8A4B12' },
+    hero: { colors: ['#4A1D4F', '#9A3B2F', '#D97706'], orbs: ['rgba(253,230,138,0.24)', 'rgba(244,114,182,0.18)', 'rgba(255,255,255,0.12)'] },
+    shape: { card: 26, control: 18, tab: 30 }, cardStyle: 'flat', tabBar: 'pill', motion: 'smooth',
+    home: 'gullak', heroStyle: 'solid', rows: 'cards', density: 'cozy',
   },
 ];
 

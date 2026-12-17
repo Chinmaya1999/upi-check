@@ -5,14 +5,20 @@ import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { resolveDesign, resolveFestival, summarizeDay, summarizeDayByApp, type Transaction } from '../../packages/core/src/index';
 import { createAdmin } from './admin';
+import { createBilling } from './billing';
 
 const PORT = Number(process.env.PORT ?? 80);
 const DB_PATH = process.env.DB_PATH ?? './paisa-server.db';
 const SESSION_DAYS = 90;
 const MAX_SESSIONS = 10;
-const MAX_BODY = 5 * 1024 * 1024;
+// Only transaction sync and the profile photo need a large body; everything else is a few short fields.
+const MAX_BODY = 64 * 1024;
+const MAX_SYNC_BODY = 5 * 1024 * 1024;
+const MAX_AVATAR_BODY = 512 * 1024;
 
 const MAX_BATCH = 1000;
+const MAX_USER_TXNS = Number(process.env.MAX_USER_TXNS ?? 100_000);
+const MAX_JSON_DEPTH = 32; // SQLite's json_extract fails past 1000 levels, which would break every admin report
 
 const db = new DatabaseSync(DB_PATH);
 db.exec(`
@@ -31,6 +37,10 @@ db.exec(`
     PRIMARY KEY (user_id, id)
   );
   CREATE INDEX IF NOT EXISTS txns_user_day ON txns (user_id, day_key);
+  -- Ids a user deleted, so another of their phones still holding a copy cannot upload it back.
+  CREATE TABLE IF NOT EXISTS deleted_txns (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, id TEXT NOT NULL, PRIMARY KEY (user_id, id)
+  );
   CREATE TABLE IF NOT EXISTS app_config (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS audit_log (
     id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, action TEXT NOT NULL, target TEXT, detail TEXT, ip TEXT
@@ -70,7 +80,8 @@ class HttpError extends Error { constructor(public status: number, message: stri
 
 const sha = (s: string) => crypto.createHash('sha256').update(s).digest('hex');
 const hashPw = (pw: string, salt: string) => crypto.scryptSync(pw, salt, 64).toString('hex');
-const normContact = (c: string) => c.trim().toLowerCase().replace(/[\s-]/g, '');
+// Hyphens are part of an email address (a@my-co.com); they are only separators in a phone number.
+const normContact = (c: string) => { const s = c.trim().toLowerCase(); return s.replace(s.includes('@') ? /\s/g : /[\s-]/g, ''); };
 const validEmail = (e: string) => e.length <= 254 && /^[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(e);
 const validPhone = (p: string) => /^[6-9]\d{9}$/.test(p);
 const normPhone = (p: string) => p.replace(/[\s-]/g, '').replace(/^(\+?91)(?=\d{10}$)/, '');
@@ -90,6 +101,7 @@ const q = {
   setPassword: db.prepare('UPDATE users SET pass_hash = ?, salt = ? WHERE id = ?'),
   setAvatar: db.prepare('UPDATE users SET avatar = ? WHERE id = ?'),
   delUserSessions: db.prepare('DELETE FROM sessions WHERE user_id = ?'),
+  delOtherSessions: db.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?'),
   getOtp: db.prepare('SELECT * FROM otps WHERE key = ?'),
   putOtp: db.prepare('INSERT INTO otps (key, code_hash, expires_at, attempts, sent_at, payload) VALUES (?, ?, ?, 0, ?, ?) ON CONFLICT(key) DO UPDATE SET code_hash = excluded.code_hash, expires_at = excluded.expires_at, attempts = 0, sent_at = excluded.sent_at, payload = excluded.payload'),
   delOtp: db.prepare('DELETE FROM otps WHERE key = ?'),
@@ -102,6 +114,8 @@ const q = {
   upsertTxn: db.prepare(`INSERT INTO txns (user_id, id, day_key, occurred_at, fingerprint, json, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(user_id, id) DO UPDATE SET day_key = excluded.day_key, occurred_at = excluded.occurred_at, fingerprint = excluded.fingerprint, json = excluded.json, updated_at = excluded.updated_at`),
   delTxn: db.prepare('DELETE FROM txns WHERE user_id = ? AND id = ?'),
+  markDeleted: db.prepare('INSERT OR IGNORE INTO deleted_txns (user_id, id) VALUES (?, ?)'),
+  wasDeleted: db.prepare('SELECT 1 FROM deleted_txns WHERE user_id = ? AND id = ?'),
   delUser: db.prepare('DELETE FROM users WHERE id = ?'),
   touchLogin: db.prepare('UPDATE users SET last_login_at = ? WHERE id = ?'),
   countTxns: db.prepare('SELECT COUNT(*) c FROM txns WHERE user_id = ?'),
@@ -131,26 +145,34 @@ const lockClear = (id: string) => fails.delete(id);
 const DUMMY = { salt: crypto.randomBytes(16).toString('hex'), hash: '' };
 DUMMY.hash = crypto.scryptSync('dummy-password', DUMMY.salt, 64).toString('hex');
 
-// Naive per-IP limiter for auth endpoints.
+// Sliding-window limiter, keyed by IP, account or address.
 const hits = new Map<string, number[]>();
+const DAY = 86_400_000;
 // Per-IP auth cap. Mobile carriers put many users behind one IP, so this is generous; the real brute-force defences
 // are the per-account lockout and the per-email OTP limits above.
 const AUTH_LIMIT = Number(process.env.AUTH_RATE_LIMIT ?? 60);
-function limit(ip: string, max = AUTH_LIMIT, windowMs = 60_000) {
-  const now = Date.now();
-  const arr = (hits.get(ip) ?? []).filter((t) => now - t < windowMs);
-  arr.push(now);
-  hits.set(ip, arr);
-  if (arr.length > max) throw new HttpError(429, 'Too many attempts, try again in a minute');
+const recent = (key: string, windowMs: number) => { const now = Date.now(); return (hits.get(key) ?? []).filter((t) => now - t < windowMs); };
+function limit(key: string, max = AUTH_LIMIT, windowMs = 60_000) {
+  const arr = recent(key, windowMs);
+  const over = arr.length >= max;
+  if (!over) arr.push(Date.now()); // refused calls are not recorded, so a flood cannot grow the list
+  hits.set(key, arr);
+  if (over) throw new HttpError(429, 'Too many attempts, try again in a minute');
 }
+// Emails one network can trigger per hour (mobile carriers share IPs, hence generous).
+const OTP_IP_LIMIT = Number(process.env.OTP_IP_LIMIT ?? 60);
+const otpIpLimit = (ip: string) => limit(`otpip:${ip}`, OTP_IP_LIMIT, 3_600_000);
 
 // ── Email OTP ──────────────────────────────────────────────────────────────────────────────
 const OTP_MIN = 10, OTP_RESEND_MS = 45_000, OTP_MAX_TRIES = 5;
+const OTP_DAILY_FAILS = 20; // wrong codes per address per day, across re-sent codes
+const mailUnavailable = () => !mailConfigured && process.env.NODE_ENV === 'production';
+const MAIL_DOWN = 'Email sending is not set up on the server yet. Please try again later.';
 interface OtpRow { key: string; code_hash: string; expires_at: number; attempts: number; sent_at: number; payload: string | null }
 
 async function issueOtp(purpose: OtpPurpose, email: string, payload: unknown, name?: string, scope = email) {
   // In production a missing mail login must be an error the user can see, not a silent "code sent" that never arrives.
-  if (!mailConfigured && process.env.NODE_ENV === 'production') throw new HttpError(503, 'Email sending is not set up on the server yet. Please try again later.');
+  if (mailUnavailable()) throw new HttpError(503, MAIL_DOWN);
   limit(`otp:${email}`, 6, 3_600_000);            // 6 emails / hour / address
   const key = `${purpose}:${scope}`;
   const prev = q.getOtp.get(key) as OtpRow | undefined;
@@ -165,11 +187,12 @@ async function issueOtp(purpose: OtpPurpose, email: string, payload: unknown, na
 /** Returns the stored payload when the code is right; consumes it. Wrong tries are capped. */
 function checkOtp(purpose: OtpPurpose, scope: string, code: string): any {
   const key = `${purpose}:${scope}`;
+  if (recent(`otpbad:${key}`, DAY).length >= OTP_DAILY_FAILS) throw new HttpError(429, 'Too many wrong codes. Please try again tomorrow.');
   const r = q.getOtp.get(key) as OtpRow | undefined;
   if (!r || r.expires_at < Date.now()) { if (r) q.delOtp.run(key); throw new HttpError(400, 'That code has expired. Request a new one.'); }
   if (r.attempts >= OTP_MAX_TRIES) { q.delOtp.run(key); throw new HttpError(429, 'Too many wrong attempts. Request a new code.'); }
   const good = /^\d{6}$/.test(code) && crypto.timingSafeEqual(Buffer.from(sha(`${key}:${code}`)), Buffer.from(r.code_hash));
-  if (!good) { q.bumpOtp.run(key); throw new HttpError(400, `Incorrect code. ${OTP_MAX_TRIES - r.attempts - 1} tries left.`); }
+  if (!good) { q.bumpOtp.run(key); limit(`otpbad:${key}`, OTP_DAILY_FAILS, DAY); throw new HttpError(400, `Incorrect code. ${OTP_MAX_TRIES - r.attempts - 1} tries left.`); }
   q.delOtp.run(key);
   return r.payload ? JSON.parse(r.payload) : null;
 }
@@ -184,20 +207,24 @@ const pwOk = (u: UserRow, pw: string) => crypto.timingSafeEqual(Buffer.from(hash
 // Housekeeping so the in-memory limiters can't grow without bound.
 setInterval(() => {
   const now = Date.now();
-  for (const [k, arr] of hits) if (!arr.length || now - arr[arr.length - 1]! > 3_600_000) hits.delete(k);
+  for (const [k, arr] of hits) if (!arr.length || now - arr[arr.length - 1]! > DAY) hits.delete(k);
   for (const [k, f] of fails) if (now - f.first > LOCK_WINDOW) fails.delete(k);
 }, 600_000).unref();
 
-async function readJson(req: http.IncomingMessage): Promise<any> {
+async function readJson(req: http.IncomingMessage, max = MAX_BODY): Promise<any> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const c of req) {
     size += (c as Buffer).length;
-    if (size > MAX_BODY) throw new HttpError(413, 'Body too large');
-    chunks.push(c as Buffer);
+    // Keep draining (without storing) so the client receives the 413 instead of a reset connection.
+    if (size <= max) chunks.push(c as Buffer);
   }
+  if (size > max) throw new HttpError(413, 'Body too large');
   if (!size) return {};
-  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw new HttpError(400, 'Invalid JSON'); }
+  let body: unknown;
+  try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw new HttpError(400, 'Invalid JSON'); }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Invalid JSON');
+  return body;
 }
 
 const SEC_HEADERS = {
@@ -218,7 +245,7 @@ function authUser(req: http.IncomingMessage) {
 }
 
 // Admin-controlled runtime settings (see admin.ts). Read per request: one tiny indexed lookup.
-const CONFIG_DEFAULTS = { registrationsOpen: true, syncEnabled: true, maintenanceMode: false, maintenanceMessage: '', announcement: '', minAppVersion: '', uiDesign: 'violet', uiMotion: '', festival: '', festivalUntil: '' };
+const CONFIG_DEFAULTS = { registrationsOpen: true, syncEnabled: true, maintenanceMode: false, maintenanceMessage: '', announcement: '', minAppVersion: '', uiDesign: 'violet', uiMotion: '', festival: '', festivalUntil: '', paidPlans: false };
 type AppConfig = typeof CONFIG_DEFAULTS;
 function getConfig(): AppConfig {
   const out: Record<string, unknown> = { ...CONFIG_DEFAULTS };
@@ -234,6 +261,9 @@ function assertOnline() {
 
 const admin = createAdmin({ db, HttpError, send, readJson, limit, sha, hashPw, normContact, validContact, getConfig, CONFIG_DEFAULTS });
 
+const tooDeep = (v: unknown, left = MAX_JSON_DEPTH): boolean =>
+  !!v && typeof v === 'object' && (left === 0 || Object.values(v).some((x) => tooDeep(x, left - 1)));
+
 const isTxn = (t: any): t is Transaction =>
   t && typeof t.id === 'string' && t.id.length < 100 &&
   typeof t.dayKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t.dayKey) &&
@@ -244,10 +274,18 @@ const isTxn = (t: any): t is Transaction =>
 const loadTxns = (userId: string, from?: string, to?: string): Transaction[] =>
   (q.txnsInRange.all(userId, from ?? '0000-00-00', to ?? '9999-99-99') as { json: string }[]).map((r) => JSON.parse(r.json));
 
+const billing = createBilling({ db, HttpError, send, readJson, limit, authUser, getConfig });
+
 async function route(req: http.IncomingMessage, res: http.ServerResponse) {
-  const url = new URL(req.url ?? '/', 'http://x');
-  // Behind Caddy (the only thing that can reach this port) the real client is in X-Forwarded-For.
-  const ip = String(req.headers['x-forwarded-for'] ?? '').split(',')[0]!.trim() || (req.socket.remoteAddress ?? '?');
+  // The proxy decides what is public (e.g. no /admin on the API host) by looking at the path, so refuse any spelling
+  // that this parser would rewrite into a different path (backslashes, dot segments, "//host/...").
+  const raw = req.url ?? '/';
+  let url: URL;
+  try { url = new URL(`http://x${raw}`); } catch { throw new HttpError(400, 'Bad request'); }
+  if (!raw.startsWith('/') || raw.startsWith('//') || url.pathname !== raw.split('?')[0]) throw new HttpError(400, 'Bad request');
+  // Behind nginx (the only thing that can reach this port) the real client is the last X-Forwarded-For entry:
+  // that is the one the proxy wrote; anything before it is whatever the client claimed.
+  const ip = String(req.headers['x-forwarded-for'] ?? '').split(',').pop()!.trim() || (req.socket.remoteAddress ?? '?');
 
   if (url.pathname !== '/health' && url.pathname !== '/') limit(`g:${ip}`, 300);   // generous overall cap per IP per minute
 
@@ -255,6 +293,8 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
     if (await admin.handle(req, res, url, ip)) return;
     throw new HttpError(404, 'Not found');
   }
+
+  if (url.pathname.startsWith('/billing/') && await billing.handle(req, res, url)) return;
 
   switch (`${req.method} ${url.pathname}`) {
     case 'GET /config': {
@@ -289,6 +329,7 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
       checkPassword(password);
       if (q.userByEmail.get(email) || q.userByContact.get(email)) throw new HttpError(409, 'An account with this email already exists. Log in instead.');
       if (phone && q.userByPhone.get(phone)) throw new HttpError(409, 'That mobile number is already used by another account.');
+      otpIpLimit(ip);
       const { salt, hash } = hashNew(password);
       await issueOtp('register', email, { name, phone: phone || null, salt, hash }, name);
       return send(res, 200, { ok: true, email, expiresInSec: OTP_MIN * 60 });
@@ -300,6 +341,7 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
       const r = q.getOtp.get(`register:${email}`) as OtpRow | undefined;
       if (!r?.payload) throw new HttpError(400, 'Start sign-up again.');
       const p = JSON.parse(r.payload);
+      otpIpLimit(ip);
       await issueOtp('register', email, p, p.name);
       return send(res, 200, { ok: true, email, expiresInSec: OTP_MIN * 60 });
     }
@@ -325,12 +367,16 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
       const b = await readJson(req);
       const id = normContact(String(b.contact ?? b.email ?? ''));
       const password = String(b.password ?? '');
-      lockCheck(id);
-      const u = q.userByLogin.get(id, normPhone(id), id) as UserRow | undefined;
+      // Accounts stored before hyphens were kept are still found by their hyphen-free spelling.
+      const u = (q.userByLogin.get(id, normPhone(id), id)
+        ?? (id.includes('@') && id.includes('-') ? q.userByEmail.get(id.replace(/-/g, '')) : undefined)) as UserRow | undefined;
+      // Locked per account, so switching between email, phone and +91 spellings gives no extra guesses.
+      const lockKey = u ? `u:${u.id}` : `i:${sha(normPhone(id))}`;
+      lockCheck(lockKey);
       // Unknown accounts do the same scrypt work, so response time doesn't reveal whether an account exists.
       const ok = u ? pwOk(u, password) : (crypto.timingSafeEqual(Buffer.from(hashPw(password, DUMMY.salt), 'hex'), Buffer.from(DUMMY.hash, 'hex')), false);
-      if (!u || !ok) { lockFail(id); throw new HttpError(401, 'Wrong email/number or password'); }
-      lockClear(id);
+      if (!u || !ok) { lockFail(lockKey); throw new HttpError(401, 'Wrong email/number or password'); }
+      lockClear(lockKey);
       if (u.status !== 'active') throw new HttpError(403, 'This account has been suspended. Contact support.');
       return send(res, 200, { token: issueToken(u.id), user: publicUser(q.userById.get(u.id) as any) });
     }
@@ -340,8 +386,14 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
       limit(ip);
       const email = normContact(String((await readJson(req)).email ?? ''));
       if (!validEmail(email)) throw new HttpError(400, 'Enter a valid email address');
+      // Every check and error below applies to any address, so none of them reveals who has an account.
+      if (mailUnavailable()) throw new HttpError(503, MAIL_DOWN);
+      otpIpLimit(ip);
+      limit(`forgot:${email}`, 1, OTP_RESEND_MS);
+      limit(`forgot-h:${email}`, 6, 3_600_000);
       const u = q.userByEmail.get(email) as UserRow | undefined;
-      if (u && u.status === 'active') await issueOtp('reset', email, { id: u.id }, u.name);
+      // Not awaited: waiting on the mail server would show, by timing or error, that the account exists.
+      if (u && u.status === 'active') issueOtp('reset', email, { id: u.id }, u.name).catch((e) => console.error('reset code not sent:', e.message));
       return send(res, 200, { ok: true, email, expiresInSec: OTP_MIN * 60 });
     }
 
@@ -355,7 +407,7 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
       const { salt, hash } = hashNew(password);
       q.setPassword.run(hash, salt, p.id);
       q.delUserSessions.run(p.id); // every device is signed out
-      lockClear(email);
+      lockClear(`u:${p.id}`);
       void sendNotice(email, 'password_changed');
       return send(res, 200, { ok: true });
     }
@@ -414,6 +466,7 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
       const cur = q.userById.get(id) as any;
       if (email === cur.email) throw new HttpError(400, 'That is already your email');
       if (q.userByEmail.get(email) || q.userByContact.get(email)) throw new HttpError(409, 'That email is already used by another account.');
+      otpIpLimit(ip);
       await issueOtp('change_email', email, { id, email }, cur.name, `${id}`);
       return send(res, 200, { ok: true, email, expiresInSec: OTP_MIN * 60 });
     }
@@ -431,7 +484,7 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
     }
 
     case 'POST /me/password': {
-      const { id } = authUser(req);
+      const { id, tokenHash } = authUser(req);
       limit(ip);
       const b = await readJson(req);
       const u = db.prepare('SELECT * FROM users WHERE id = ?').get(id) as unknown as UserRow;
@@ -441,13 +494,14 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
       checkPassword(String(b.next ?? ''));
       const { salt, hash } = hashNew(String(b.next));
       q.setPassword.run(hash, salt, id);
+      q.delOtherSessions.run(id, tokenHash); // other devices are signed out; this one stays
       if ((q.userById.get(id) as any)?.email) void sendNotice((q.userById.get(id) as any).email, 'password_changed');
       return send(res, 200, { ok: true });
     }
 
     case 'PUT /me/avatar': {
       const { id } = authUser(req);
-      const image = String((await readJson(req)).image ?? '');
+      const image = String((await readJson(req, MAX_AVATAR_BODY)).image ?? '');
       if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(image) || image.length > MAX_AVATAR) throw new HttpError(400, 'Choose a smaller JPEG or PNG photo');
       q.setAvatar.run(image, id);
       return send(res, 200, { user: publicUser(q.userById.get(id) as any) });
@@ -468,17 +522,18 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
       const u = authUser(req);
       assertOnline();
       if (!getConfig().syncEnabled) throw new HttpError(503, 'Cloud sync is temporarily disabled.');
-      const b = await readJson(req);
+      const b = await readJson(req, MAX_SYNC_BODY);
       const list: unknown[] = Array.isArray(b.transactions) ? b.transactions : [];
       const del: unknown[] = Array.isArray(b.deleteIds) ? b.deleteIds : [];
       if (list.length > MAX_BATCH || del.length > MAX_BATCH) throw new HttpError(413, `At most ${MAX_BATCH} items per request`);
-      const bad = list.findIndex((t) => !isTxn(t) || JSON.stringify(t).length > 32_000);
+      const bad = list.findIndex((t) => !isTxn(t) || tooDeep(t) || JSON.stringify(t).length > 32_000);
       if (bad >= 0) throw new HttpError(400, `transactions[${bad}] is not a valid transaction`);
       const now = Date.now();
       db.exec('BEGIN');
       try {
-        for (const t of list as Transaction[]) q.upsertTxn.run(u.id, t.id, t.dayKey, t.occurredAt, t.fingerprint, JSON.stringify(t), now);
-        for (const id of del) if (typeof id === 'string') q.delTxn.run(u.id, id);
+        for (const id of del) if (typeof id === 'string' && id.length <= 200) { q.delTxn.run(u.id, id); q.markDeleted.run(u.id, id); }
+        for (const t of list as Transaction[]) if (!q.wasDeleted.get(u.id, t.id)) q.upsertTxn.run(u.id, t.id, t.dayKey, t.occurredAt, t.fingerprint, JSON.stringify(t), now);
+        if (list.length && (q.countTxns.get(u.id) as { c: number }).c > MAX_USER_TXNS) throw new HttpError(413, 'This account has reached its cloud backup limit.');
         db.exec('COMMIT');
       } catch (e) {
         db.exec('ROLLBACK');
@@ -490,17 +545,22 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
     case 'GET /transactions': {
       const u = authUser(req);
       const rows = loadTxns(u.id, url.searchParams.get('from') ?? undefined, url.searchParams.get('to') ?? undefined);
-      const limitN = Math.min(Number(url.searchParams.get('limit') ?? 5000), 20000);
-      const offset = Math.max(Number(url.searchParams.get('offset') ?? 0), 0);
+      const num = (name: string, def: number) => { const n = Math.trunc(Number(url.searchParams.get(name) ?? def)); return n >= 0 ? n : def; };
+      const limitN = Math.min(num('limit', 5000), 20000);
+      const offset = num('offset', 0);
       return send(res, 200, { total: rows.length, transactions: rows.slice(offset, offset + limitN) });
     }
 
     case 'GET /summary/daily': {
       const u = authUser(req);
       const rows = loadTxns(u.id, url.searchParams.get('from') ?? undefined, url.searchParams.get('to') ?? undefined);
-      const days = [...new Set(rows.map((t) => t.dayKey))].sort().reverse();
+      // Grouped first: scanning every row once per day would let a large account stall the server.
+      const byDay = new Map<string, Transaction[]>();
+      for (const t of rows) { const list = byDay.get(t.dayKey); if (list) list.push(t); else byDay.set(t.dayKey, [t]); }
+      const days = [...byDay.keys()].sort().reverse();
       return send(res, 200, {
         days: days.map((d) => {
+          const rows = byDay.get(d)!;
           const s = summarizeDay(rows, d);
           return { dayKey: d, debitPaise: s.grossExpensePaise, creditPaise: s.incomePaise + s.refundPaise, netExpensePaise: s.expensePaise, count: s.count, byApp: summarizeDayByApp(rows, d) };
         }),

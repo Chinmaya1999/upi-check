@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { FlatList, Modal, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { analyzeHistory, formatINR, type HistoryAnalysis, type Transaction } from '@upi/core';
+import { newestFirst, analyzeHistory, formatINR, type HistoryAnalysis, type Transaction } from '@upi/core';
 import { radius, space, useTheme } from '../theme';
 import { useStore } from '../data/store';
 import { Card, Eyebrow, Tap } from '../components/ui';
@@ -59,7 +59,7 @@ export function HistoryScreen({ visible, onClose }: { visible: boolean; onClose:
   type Row = { kind: 'month'; key: string; d: number; c: number; n: number } | { kind: 'day'; key: string; d: number; c: number; n: number } | { kind: 'txn'; t: Transaction };
   const rows = useMemo<Row[]>(() => {
     const keep = (d: number, c: number) => (filter === 'all' ? true : filter === 'debit' ? d > 0 : c > 0);
-    if (day) return txns.filter((t) => t.dayKey === day && counted(t) && (filter === 'all' || t.direction === filter)).sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)).map((t) => ({ kind: 'txn', t }));
+    if (day) return txns.filter((t) => t.dayKey === day && counted(t) && (filter === 'all' || t.direction === filter)).sort(newestFirst).map((t) => ({ kind: 'txn', t }));
     if (month) return h.days.filter((x) => x.dayKey.startsWith(month) && keep(x.debitPaise, x.creditPaise)).map((x) => ({ kind: 'day', key: x.dayKey, d: x.debitPaise, c: x.creditPaise, n: x.count }));
     return h.months.filter((x) => keep(x.debitPaise, x.creditPaise)).map((x) => ({ kind: 'month', key: x.month, d: x.debitPaise, c: x.creditPaise, n: x.count }));
   }, [h, txns, month, day, filter]);

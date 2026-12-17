@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState, useColorScheme } from 'react-native';
 import { DEFAULT_DESIGN_ID, LAYOUT_DEFAULT, MOTIONS, contrastOn, resolveDesign, type Festival, type MotionSpec, type ResolvedDesign } from '@upi/core';
 import * as db from '../data/db';
@@ -63,7 +63,9 @@ const validFestival = (f: any): f is Festival => !!f && typeof f.id === 'string'
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const system = useColorScheme();
-  const [mode, setMode] = useState<Mode>('system');
+  const [mode, setModeState] = useState<Mode>('system');
+  const setMode = useCallback((m: Mode) => { setModeState(m); db.setMeta('themeMode', m).catch(() => {}); }, []);
+  useEffect(() => { db.getMeta('themeMode').then((m) => { if (m === 'light' || m === 'dark') setModeState(m); }).catch(() => {}); }, []);
   const [design, setDesign] = useState<ResolvedDesign>(DEFAULT_DESIGN);
   const [festival, setFestival] = useState<Festival | null>(null);
   const isDark = mode === 'system' ? system === 'dark' : mode === 'dark';
@@ -103,7 +105,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => { pushWidgetFestival(festival ? { greeting: festival.greeting, particles: festival.particles, accent: festival.accent } : null); }, [festival]);
 
-  const value = useMemo(() => ({ colors: paletteFor(design, isDark), isDark, mode, setMode, design, motion: design.motionSpec ?? MOTIONS.smooth, festival }), [design, isDark, mode, festival]);
+  const value = useMemo(() => ({ colors: paletteFor(design, isDark), isDark, mode, setMode, design, motion: design.motionSpec ?? MOTIONS.smooth, festival }), [design, isDark, mode, setMode, festival]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 export const useTheme = () => useContext(Ctx);

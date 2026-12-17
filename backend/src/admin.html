@@ -723,6 +723,19 @@ function phonePreview(d, dark) {
     const strip = div({ display: 'flex', gap: '4px', overflow: 'hidden', margin: '0 -9px', padding: '0 9px' }, ...['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((x, i) => div({ flex: 'none', width: '20px', padding: '4px 0', textAlign: 'center', borderRadius: (d.shape.control + 2) * k + 'px', background: i === 6 ? brand : sf.card, border: i === 6 ? '0' : '1px solid ' + sf.border }, div(txt(5.5, 700, i === 6 ? on(brand) : sf.textMuted), x), div(txt(9, 800, i === 6 ? on(brand) : sf.text), String(10 + i)))));
     const tl = (i) => div({ display: 'flex', gap: '5px' }, div({ width: '8px', display: 'flex', flexDirection: 'column', alignItems: 'center' }, div({ width: '1px', flex: '1', background: i ? sf.border : 'transparent' }), div({ width: '6px', height: '6px', borderRadius: '50%', background: i === 2 ? d.income : d.expense }), div({ width: '1px', flex: '1', background: i < 2 ? sf.border : 'transparent' })), div({ flex: '1' }, row(i, 3)));
     body = [strip, div({ height: '1px', background: sf.border, margin: gap + ' -9px' }), div({ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: gap }, div({}, label('TODAY'), div(txt(18, 800, sf.text), '₹1,240')), div(txt(8, 800, d.income), '+₹0')), tl(0), tl(1), tl(2)];
+  } else if (d.home === 'command') {
+    const hb = div({ background: 'linear-gradient(135deg,' + d.hero.colors.join(',') + ')', color: '#fff', borderRadius: (d.shape.card + 4) * k + 'px', padding: '11px' },
+      div(txt(7, 700, 'rgba(255,255,255,.75)', { letterSpacing: '1px' }), 'SAFE TO SPEND TODAY'), div(txt(20, 800, '#fff', { margin: '2px 0 6px' }), '₹820'),
+      div({ height: '4px', borderRadius: '4px', background: 'rgba(255,255,255,.2)' }, div({ width: '40%', height: '100%', borderRadius: '4px', background: '#fff' })), div(txt(6.5, 500, 'rgba(255,255,255,.75)', { marginTop: '4px' }), '₹540 spent · ₹9,800 left this month'));
+    const act4 = div({ display: 'flex', justifyContent: 'space-between', margin: gap + ' 0' }, ...['Add', 'History', 'Budgets', 'Reports'].map((x) => div({ textAlign: 'center' }, div({ width: '24px', height: '24px', margin: '0 auto 2px', borderRadius: (d.shape.control + 2) * k + 'px', background: brand + '2A' }), div(txt(6, 600, sf.textMuted), x))));
+    const cat = (n, w, c) => div({ margin: '3px 0' }, div(txt(7, 700, sf.text), n), div({ height: '3px', borderRadius: '3px', background: sf.cardAlt }, div({ width: w, height: '100%', borderRadius: '3px', background: c })));
+    body = [hb, act4, div(Object.assign(cardCss(), { padding: '6px 8px', marginBottom: gap }), label('WHERE IT WENT'), cat('Food', '80%', '#F59F00'), cat('Shopping', '52%', '#CC5DE8'), cat('Travel', '30%', '#339AF0')), rows(1)];
+  } else if (d.home === 'gullak') {
+    const pot = 'M74 34 H146 L140 52 C184 68 206 104 206 144 C206 196 166 226 110 226 C54 226 14 196 14 144 C14 104 36 68 80 52 Z';
+    const art = svg('svg', { viewBox: '0 0 220 232', width: 104, height: 110 }, svg('path', { d: pot, fill: sf.cardAlt }), svg('path', { d: 'M22 120 Q66 108 110 120 T198 120 C212 190 168 226 110 226 C52 226 8 190 22 120 Z', fill: d.income }),
+      svg('path', { d: pot, fill: 'none', stroke: brand, 'stroke-width': 6 }), svg('text', { x: 110, y: 150, 'text-anchor': 'middle', 'font-size': '26', 'font-weight': '800', fill: sf.text }, '₹9,800'));
+    const coins = div({ display: 'flex', flexWrap: 'wrap', gap: '3px', justifyContent: 'center', margin: gap + ' 0' }, ...Array.from({ length: 30 }, (_, i) => div({ width: '9px', height: '9px', borderRadius: '50%', background: i > 16 ? 'transparent' : [4, 11].includes(i) ? d.expense : d.income, border: i > 16 ? '1px solid ' + sf.border : '0' })));
+    body = [div({ display: 'flex', justifyContent: 'center' }, art), coins, rows(2)];
   } else { // classic
     body = [hero(), div({ display: 'flex', gap: gap, margin: gap + ' 0' }, mini('INCOME', '₹0', d.income), mini('NET', '−₹1,240', d.expense)), div(Object.assign(cardCss(), { padding: '7px', marginBottom: gap }), label('LAST 7 DAYS'), div({ height: '4px' }), bars(26)), rows(1)];
   }
@@ -800,6 +813,7 @@ async function viewControls(main) {
       h('div', { class: 'card' }, h('h3', {}, 'Feature switches'),
         toggle('registrationsOpen', 'Allow new sign-ups', 'Turn off to stop new accounts being created.'),
         toggle('syncEnabled', 'Cloud sync', 'Turn off to pause transaction uploads from all devices.'),
+        toggle('paidPlans', 'Paid plans (Plus)', 'Sells PaisaDuniya Plus through Cashfree in the direct APK. Ask, forecast, health score and report export then need Plus.', true),
         toggle('maintenanceMode', 'Maintenance mode', 'Blocks login, sign-up and sync for every user (503) until turned off.', true)),
       h('div', { class: 'card' }, h('h3', {}, 'Messages'),
         text('maintenanceMessage', 'Maintenance message', 'Shown to users while maintenance mode is on.', true),

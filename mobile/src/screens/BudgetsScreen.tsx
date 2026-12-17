@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Keyboard, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Keyboard, KeyboardAvoidingView, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -11,6 +11,8 @@ import { PERIODS, PERIOD_LABEL, statuses, type BudgetStatus, type Period } from 
 import { Button, Card, Eyebrow, Tap } from '../components/ui';
 import { BudgetRing } from '../components/Charts';
 import { AnimatedAmount } from '../components/AnimatedAmount';
+import { ExtraBudgets } from '../components/ExtraBudgets';
+import { Chips, Muted } from '../components/form';
 
 const META: Record<Period, { icon: string; sub: string; tint: [string, string]; hint: string; presets: number[] }> = {
   day: { icon: 'sunny', sub: 'Resets every midnight', tint: ['#F59F00', '#FF6B6B'], hint: '500', presets: [200, 500, 1000, 2000] },
@@ -100,7 +102,7 @@ export function BudgetsScreen() {
     const ok = await testAlert();
     if (!ok) Alert.alert('Notifications are off', 'Allow notifications for PaisaDuniya in Android settings to get budget alerts.');
   };
-  const toggle = (icon: string, title: string, sub: string, key: 'alerts' | 'sound' | 'warnAt80') => (
+  const toggle = (icon: string, title: string, sub: string, key: 'alerts' | 'sound' | 'warnAt80' | 'warnAt50' | 'salary' | 'dueReminders' | 'dailySummary' | 'weeklySummary' | 'quiet') => (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 }}>
       <Ionicons name={icon as never} size={22} color={colors.textMuted} />
       <View style={{ flex: 1 }}>
@@ -112,7 +114,8 @@ export function BudgetsScreen() {
   );
 
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: insets.top + space.md, paddingBottom: 130, paddingHorizontal: space.lg, gap: space.lg }}>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: colors.bg }}>
+    <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1 }} contentContainerStyle={{ paddingTop: insets.top + space.md, paddingBottom: 130, paddingHorizontal: space.lg, gap: space.lg }}>
       <View>
         <Text style={{ color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.8 }}>Budgets</Text>
         <Text style={{ color: colors.textMuted, marginTop: 2 }}>Set limits. We’ll buzz you the moment you cross one.</Text>
@@ -120,11 +123,23 @@ export function BudgetsScreen() {
 
       {st.map((s, i) => <LimitCard key={s.period + (s.limit ?? 0)} s={s} index={i} />)}
 
+      <ExtraBudgets />
+
       <Card>
         <Eyebrow>Notifications</Eyebrow>
         {toggle('notifications', 'Budget alerts', 'Notify me when a budget is exceeded', 'alerts')}
         {toggle('volume-high', 'Alert sound', 'Play a sound with every alert', 'sound')}
         {toggle('speedometer', 'Early warning at 80%', 'Heads-up before you cross the limit', 'warnAt80')}
+        {toggle('pie-chart', 'Halfway notice', 'When a budget reaches 50%', 'warnAt50')}
+        {toggle('briefcase', 'Salary received', 'When a salary credit arrives', 'salary')}
+        {toggle('calendar', 'Bill reminders', 'The day before and the day of a bill or monthly payment', 'dueReminders')}
+        {toggle('today', 'Daily summary', 'Today\'s spend at 9 pm', 'dailySummary')}
+        {toggle('bar-chart', 'Weekly summary', 'Sunday at 7 pm', 'weeklySummary')}
+        {toggle('moon', 'Quiet hours', '10 pm to 7 am: budget alerts and reminders stay silent', 'quiet')}
+        <View style={{ gap: 8, paddingVertical: 8 }}>
+          <Muted>Alert on any single payment of</Muted>
+          <Chips options={[[0, 'Off'], [100000, '₹1,000'], [500000, '₹5,000'], [1000000, '₹10,000'], [2500000, '₹25,000']] as const} value={prefs.largePaise} onChange={(largePaise) => setPrefs({ largePaise })} />
+        </View>
         <View style={{ marginTop: 6 }}><Button title="Send a test alert" variant="ghost" onPress={test} /></View>
       </Card>
 
@@ -149,5 +164,6 @@ export function BudgetsScreen() {
         ))}
       </Card>
     </ScrollView>
+    </KeyboardAvoidingView>
   );
 }

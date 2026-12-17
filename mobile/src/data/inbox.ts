@@ -13,10 +13,13 @@ interface Native {
   setPaymentNotifications(enabled: boolean): void;
   isPaymentNotificationsEnabled(): Promise<boolean>;
   saveReport(name: string, content: string, mime: string): Promise<string>;
+  shareReport?(name: string, content: string, mime: string, subject: string): Promise<string>;
+  scheduleReminders?(json: string): void;
   setLockScreenCard(enabled: boolean): void;
   isLockScreenCardEnabled(): Promise<boolean>;
   setSecureScreen(enabled: boolean): void;
   isSecureScreen(): Promise<boolean>;
+  clearDeviceData?(): void;
 }
 const native: Native | undefined = Platform.OS === 'android' ? NativeModules.PaisaInbox : undefined;
 
@@ -46,6 +49,8 @@ export async function ensureReceiveSms(): Promise<void> {
   if (!(await PermissionsAndroid.check(p))) await PermissionsAndroid.request(p);
 }
 
+/** Sign-out: forgets captured alerts, widget totals, the lock-screen card, reminders and posted notifications. */
+export const clearDeviceData = () => { try { native?.clearDeviceData?.(); } catch { /* older app build */ } };
 export const setSecureScreen = (on: boolean) => native?.setSecureScreen(on);
 export const secureScreenEnabled = () => native?.isSecureScreen() ?? Promise.resolve(true);
 export const setLockScreenCard = (on: boolean) => native?.setLockScreenCard(on);
@@ -95,3 +100,8 @@ export const postNotification = (title: string, body: string, id: number, sound:
 export const setPaymentNotifications = (on: boolean) => native?.setPaymentNotifications(on);
 export const paymentNotificationsEnabled = () => native?.isPaymentNotificationsEnabled() ?? Promise.resolve(false);
 export const saveReportFile = (name: string, content: string, mime: string) => native ? native.saveReport(name, content, mime) : Promise.reject(new Error('Saving files needs the Android app'));
+/** Saves the file and opens Android's share sheet (email, WhatsApp, Drive…). */
+export const shareReportFile = (name: string, content: string, mime: string, subject: string) =>
+  native?.shareReport ? native.shareReport(name, content, mime, subject) : Promise.reject(new Error('Sharing needs the latest Android app'));
+/** Replaces every pending reminder. Older app builds without the native part ignore it. */
+export const scheduleReminders = (json: string) => { try { native?.scheduleReminders?.(json); } catch { /* reminders are optional */ } };

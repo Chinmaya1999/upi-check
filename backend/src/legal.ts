@@ -18,6 +18,7 @@ export const privacyHtml = () => page('Privacy Policy', `
 </ul>
 <h2>What we do not do</h2>
 <ul><li>We do not sell or share your data with advertisers or third parties, and we show no ads.</li>
+<li>If you buy PaisaDuniya Plus, your name, email and mobile number are sent to Cashfree, our payment processor, to take the payment. Card and UPI details are entered on Cashfree's page and never reach us. We keep a record of the purchase.</li>
 <li>We do not read contacts, photos, location or files.</li></ul>
 <h2>How data is protected</h2>
 <p>All traffic uses HTTPS. Passwords are hashed. The app can be locked with your fingerprint or face. Data on the device is kept in app-private storage.</p>

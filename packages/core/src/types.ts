@@ -67,6 +67,10 @@ export interface Transaction {
   needsReview: boolean;
   /** For refunds/reversals: the debit this credit relates to. */
   linkedTransactionId: string | null;
+  /** Hidden by the user: kept (so it is never re-imported) but left out of every list and total. */
+  hidden?: boolean;
+  /** Changed by the user: automatic re-labelling leaves it alone. */
+  edited?: boolean;
   fingerprint: string;
   /** Fingerprints of every raw record merged in, so re-importing any of them is a no-op. */
   altFingerprints: string[];

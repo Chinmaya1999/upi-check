@@ -22,18 +22,18 @@ const RULES: [RegExp, string][] = [
   // Salary (credits only; a debit mentioning salary falls through below).
   [/salary|payroll|\bsal\b|\bsal credit|stipend|wages/i, 'salary'],
   // Loan instalments: EMI, NACH/ECS/ACH auto-debits for loans, known lenders.
-  [/\bemi\b|loan|nach|\becs\b|\bach\b|bajaj ?fin|bajaj ?finserv|hdfc ?ltd|tata ?capital|home ?credit|moneyview|kreditbee|fullerton|muthoot|manappuram|hero ?fincorp|piramal|poonawalla|lendingkart|zestmoney|cred ?club/i, 'emi'],
+  [/\bemi\b|loan|\bnach|\becs\b|\bach\b|bajaj ?fin|bajaj ?finserv|hdfc ?ltd|tata ?capital|home ?credit|moneyview|kreditbee|fullerton|muthoot|manappuram|hero ?fincorp|piramal|poonawalla|lendingkart|zestmoney|cred ?club/i, 'emi'],
   // SIPs and investments.
   [/\bsip\b|mutual ?fund|\bmf\b|groww|zerodha|kuvera|coin by|\bnps\b|indian clearing|\biccl\b|bse ?star|nippon|axis ?mf|sbi ?mf|hdfc ?mf|icici ?pru|mirae|parag ?parikh|upstox|angel ?one|smallcase|et ?money|\bppf\b|recurring deposit|\brd\b/i, 'sip'],
-  [/swiggy|zomato|dominos|domino's|mcdonald|kfc|starbucks|cafe|restaurant|biryani|pizza|bakery|chai/i, 'food'],
+  [/swiggy|zomato|dominos|domino's|mcdonald|kfc|starbucks|cafe|restaurant|biryani|pizza|bakery|\bchai(?:point|wala)?\b|chaayos/i, 'food'],
   [/bigbasket|blinkit|zepto|dmart|grofers|instamart|reliance fresh|grocery|kirana|vegetable/i, 'groceries'],
-  [/uber|ola\b|rapido|irctc|metro|fastag|petrol|fuel|indian oil|hpcl|bpcl|parking/i, 'transport'],
+  [/uber|\bola(?:cabs|money)?\b|rapido|irctc|metro|fastag|petrol|fuel|indian oil|hpcl|bpcl|parking/i, 'transport'],
   [/amazon|flipkart|myntra|ajio|meesho|nykaa|croma|decathlon/i, 'shopping'],
-  [/electricity|bescom|tneb|bsnl|airtel|jio|vodafone|vi\b|recharge|broadband|gas|water bill|dth|tata play|insurance|lic\b/i, 'bills'],
+  [/electricity|bescom|tneb|bsnl|airtel|jio|vodafone|\bvi\b|recharge|broadband|\b(?:hp|bharat)?gas\b|water bill|dth|tata play|insurance|\blic\b/i, 'bills'],
   [/netflix|spotify|hotstar|prime video|bookmyshow|pvr|inox|youtube|gaming/i, 'entertainment'],
-  [/pharmacy|apollo|medplus|1mg|pharmeasy|hospital|clinic|diagnostic|lab\b|doctor/i, 'health'],
-  [/makemytrip|goibibo|indigo|air india|oyo|airbnb|booking\.com|redbus/i, 'travel'],
-  [/rent|landlord|maintenance|society/i, 'rent'],
+  [/pharmacy|apollo|medplus|1mg|pharmeasy|hospital|clinic|diagnostic|\blabs?\b|pathlabs?|doctor/i, 'health'],
+  [/makemytrip|goibibo|indigo|air india|\boyo\b|airbnb|booking\.com|redbus/i, 'travel'],
+  [/\brent(?:al)?\b|landlord|maintenance|society/i, 'rent'],
   [/salary|payroll|interest credit|dividend|stipend/i, 'income'],
 ];
 
@@ -45,7 +45,8 @@ function looksLikePerson(name: string): boolean {
 }
 
 export function categorize(merchant: string, narration: string, direction: 'debit' | 'credit'): { categoryId: string; needsReview: boolean } {
-  const hay = `${merchant} ${narration}`;
+  // "Airtel Payments Bank" is the user's bank, not an Airtel phone bill.
+  const hay = `${merchant} ${narration}`.replace(/\b(?:airtel|jio|paytm|fino|india post) payments? bank\b/gi, ' ');
   for (const [re, id] of RULES) {
     if (re.test(hay)) {
       // A salary rule must not tag an outgoing payment as income.

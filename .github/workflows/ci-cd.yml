@@ -12,6 +12,11 @@ on:
         type: choice
         options: [arm64-v8a, "arm64-v8a,armeabi-v7a", "arm64-v8a,armeabi-v7a,x86_64"]
 
+# The job token only needs to read the code (and, for change detection on pull requests, the PR's file list).
+permissions:
+  contents: read
+  pull-requests: read
+
 concurrency:
   group: ci-cd-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}   # never cancel a deploy half-way
@@ -86,7 +91,8 @@ jobs:
   image:
     name: Build & push API image
     needs: [test, changes]
-    if: github.event_name != 'pull_request' && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.api == 'true')
+    # Only main reaches production: "Run workflow" on a branch builds the APK but must not deploy that branch.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.api == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -160,11 +166,14 @@ jobs:
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          CASHFREE_APP_ID: ${{ secrets.CASHFREE_APP_ID }}
+          CASHFREE_SECRET_KEY: ${{ secrets.CASHFREE_SECRET_KEY }}
+          CASHFREE_ENV: ${{ secrets.CASHFREE_ENV }}
         run: |
           # Lives only in ~/paisa/.env (mode 600), read by docker compose. Unset secret = dashboard stays disabled.
           if [ -z "$ADMIN_PASSWORD" ]; then echo "::warning title=ADMIN_PASSWORD secret not set::Admin dashboard will be disabled"; fi
           if [ -z "$SMTP_USER" ] || [ -z "$SMTP_PASS" ]; then echo "::warning title=SMTP secrets not set::Sign-up and password-reset emails cannot be sent"; fi
-          printf 'ADMIN_PASSWORD=%s\nSMTP_USER=%s\nSMTP_PASS=%s\n' "$ADMIN_PASSWORD" "$SMTP_USER" "$SMTP_PASS" | ssh -i ~/.ssh/deploy.pem "$SERVER_USER@$SERVER_HOST" \
+          printf 'ADMIN_PASSWORD=%s\nSMTP_USER=%s\nSMTP_PASS=%s\nCASHFREE_APP_ID=%s\nCASHFREE_SECRET_KEY=%s\nCASHFREE_ENV=%s\n' "$ADMIN_PASSWORD" "$SMTP_USER" "$SMTP_PASS" "$CASHFREE_APP_ID" "$CASHFREE_SECRET_KEY" "$CASHFREE_ENV" | ssh -i ~/.ssh/deploy.pem "$SERVER_USER@$SERVER_HOST" \
             "umask 077 && cat > ~/paisa/.env"
       - name: Deploy ${{ github.sha }}
         env:

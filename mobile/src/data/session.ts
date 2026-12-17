@@ -1,10 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 import * as LocalAuthentication from 'expo-local-authentication';
 
-/**
- * Phase 1 session is DEVICE-LOCAL: a profile in the secure keystore, no server,
- * no password. Phase 2 swaps this for the NestJS /auth endpoints behind the same shape.
- */
+/** The signed-in person's profile, cached in the secure keystore so the app opens offline. */
 export interface Profile { name: string; contact: string; email?: string | null; phone?: string | null; biometricLock: boolean; createdAt: string }
 const KEY = 'paisa.profile.v1';
 
@@ -24,7 +21,7 @@ export async function unlock(): Promise<boolean> {
 
 export function validateContact(v: string): string | null {
   const s = v.trim();
-  if (/^[6-9]\d{9}$/.test(s)) return null;
+  if (/^[6-9]\d{9}$/.test(s.replace(/[\s-]/g, '').replace(/^\+?91(?=\d{10}$)/, ''))) return null;
   if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s)) return null;
   return 'Enter a valid 10-digit mobile number or email';
 }

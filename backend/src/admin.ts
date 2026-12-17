@@ -92,8 +92,8 @@ export function createAdmin(ctx: Ctx) {
               SUM(created_at >= ?) d7, SUM(created_at >= ?) d30 FROM users`, since(7), since(30));
     const t = one<{ total: number; debit: number | null; credit: number | null; review: number }>(
       `SELECT COUNT(*) total,
-              SUM(CASE WHEN json_extract(json,'$.direction')='debit'  AND json_extract(json,'$.status')='confirmed' THEN json_extract(json,'$.amountPaise') END) debit,
-              SUM(CASE WHEN json_extract(json,'$.direction')='credit' AND json_extract(json,'$.status')='confirmed' THEN json_extract(json,'$.amountPaise') END) credit,
+              TOTAL(CASE WHEN json_extract(json,'$.direction')='debit'  AND json_extract(json,'$.status')='confirmed' THEN json_extract(json,'$.amountPaise') END) debit,
+              TOTAL(CASE WHEN json_extract(json,'$.direction')='credit' AND json_extract(json,'$.status')='confirmed' THEN json_extract(json,'$.amountPaise') END) credit,
               SUM(json_extract(json,'$.needsReview') = 1) review FROM txns`);
     const signups = all<{ d: string; n: number }>(`SELECT substr(created_at,1,10) d, COUNT(*) n FROM users WHERE created_at >= ? GROUP BY d`, since(14));
     const perDay = all<{ d: string; n: number }>(`SELECT day_key d, COUNT(*) n FROM txns WHERE day_key >= ? GROUP BY d`, day(13));
@@ -102,10 +102,10 @@ export function createAdmin(ctx: Ctx) {
       return Array.from({ length: 14 }, (_, i) => { const d = day(13 - i); return { day: d, count: m.get(d) ?? 0 }; });
     };
     const byApp = all<{ k: string | null; n: number; amt: number }>(
-      `SELECT json_extract(json,'$.paymentApp') k, COUNT(*) n, SUM(json_extract(json,'$.amountPaise')) amt FROM txns
+      `SELECT json_extract(json,'$.paymentApp') k, COUNT(*) n, TOTAL(json_extract(json,'$.amountPaise')) amt FROM txns
        WHERE json_extract(json,'$.direction')='debit' AND json_extract(json,'$.status')='confirmed' GROUP BY k ORDER BY amt DESC`);
     const byCategory = all<{ k: string | null; n: number; amt: number }>(
-      `SELECT json_extract(json,'$.categoryId') k, COUNT(*) n, SUM(json_extract(json,'$.amountPaise')) amt FROM txns
+      `SELECT json_extract(json,'$.categoryId') k, COUNT(*) n, TOTAL(json_extract(json,'$.amountPaise')) amt FROM txns
        WHERE json_extract(json,'$.direction')='debit' AND json_extract(json,'$.status')='confirmed' GROUP BY k ORDER BY amt DESC LIMIT 12`);
     const activeSessions = one<{ n: number }>('SELECT COUNT(*) n FROM sessions WHERE expires_at > ?', now).n;
     const dbPages = one<{ page_count: number; page_size: number }>(`SELECT (SELECT page_count FROM pragma_page_count) page_count, (SELECT page_size FROM pragma_page_size) page_size`);
@@ -174,7 +174,7 @@ export function createAdmin(ctx: Ctx) {
   }
 
   const CONFIG_TYPES: Record<string, 'boolean' | 'string'> = {
-    registrationsOpen: 'boolean', syncEnabled: 'boolean', maintenanceMode: 'boolean',
+    registrationsOpen: 'boolean', syncEnabled: 'boolean', maintenanceMode: 'boolean', paidPlans: 'boolean',
     maintenanceMessage: 'string', announcement: 'string', minAppVersion: 'string', uiDesign: 'string', uiMotion: 'string', festival: 'string', festivalUntil: 'string',
   };
 
@@ -184,10 +184,12 @@ export function createAdmin(ctx: Ctx) {
     const p = url.searchParams;
 
     if (method === 'POST' && path === '/login') {
+      // Read the body first: the check and the record below must not be separated by an await,
+      // or concurrent slow requests all pass the check before any failure is counted.
+      const b = await readJson(req);
       const now = Date.now();
       const recent = (failures.get(ip) ?? []).filter((t) => now - t < 15 * 60_000);
       if (recent.length >= 5) throw new HttpError(429, 'Too many failed attempts. Try again in 15 minutes.');
-      const b = await readJson(req);
       if (!safeEq(String(b.password ?? ''), PASSWORD)) {
         recent.push(now); failures.set(ip, recent);
         audit('admin.login_failed', null, null, ip);
@@ -222,7 +224,7 @@ export function createAdmin(ctx: Ctx) {
       const head = ['id', 'name', 'contact', 'status', 'created_at', 'last_login_at', 'transactions'];
       const csv = [head.join(','), ...rows.map((r) => [r.id, r.name, r.contact, r.status, r.created_at, r.last_login_at, r.txns].map(csvCell).join(','))].join('\n');
       audit('users.export', null, { rows: rows.length }, ip);
-      res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="paisa-users.csv"', 'Cache-Control': 'no-store' });
+      res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="paisa-users.csv"', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
       return void res.end(csv);
     }
 
@@ -253,8 +255,8 @@ export function createAdmin(ctx: Ctx) {
         const sess = db.prepare('SELECT substr(token_hash,1,12) id, created_at, expires_at FROM sessions WHERE user_id = ? AND expires_at > ? ORDER BY created_at DESC').all(id, Date.now());
         const recent = db.prepare('SELECT user_id, id, json FROM txns WHERE user_id = ? ORDER BY occurred_at DESC LIMIT 25').all(id) as any[];
         const agg = db.prepare(`SELECT COUNT(*) n,
-          SUM(CASE WHEN json_extract(json,'$.direction')='debit'  AND json_extract(json,'$.status')='confirmed' THEN json_extract(json,'$.amountPaise') END) debit,
-          SUM(CASE WHEN json_extract(json,'$.direction')='credit' AND json_extract(json,'$.status')='confirmed' THEN json_extract(json,'$.amountPaise') END) credit,
+          TOTAL(CASE WHEN json_extract(json,'$.direction')='debit'  AND json_extract(json,'$.status')='confirmed' THEN json_extract(json,'$.amountPaise') END) debit,
+          TOTAL(CASE WHEN json_extract(json,'$.direction')='credit' AND json_extract(json,'$.status')='confirmed' THEN json_extract(json,'$.amountPaise') END) credit,
           MIN(day_key) first_day, MAX(day_key) last_day FROM txns WHERE user_id = ?`).get(id) as any;
         return send(res, 200, {
           user: u, sessions: sess, recentTransactions: recent.map(shapeTxn),
@@ -268,7 +270,7 @@ export function createAdmin(ctx: Ctx) {
         const contact = b.contact === undefined ? u.contact : normContact(String(b.contact));
         if (name.length < 2 || name.length > 80) throw new HttpError(400, 'Name must be 2-80 characters');
         if (!validContact(contact)) throw new HttpError(400, 'Enter a valid 10-digit mobile number or email');
-        const clash = db.prepare('SELECT id FROM users WHERE contact = ? AND id != ?').get(contact, id);
+        const clash = db.prepare('SELECT id FROM users WHERE (contact = ? OR email = ? OR phone = ?) AND id != ?').get(contact, contact, contact, id);
         if (clash) throw new HttpError(409, 'Another account already uses that contact');
         db.prepare('UPDATE users SET name = ?, contact = ? WHERE id = ?').run(name, contact, id);
         if (contact !== u.contact) db.prepare(contact.includes('@') ? 'UPDATE users SET email = ?, email_verified = 1 WHERE id = ?' : 'UPDATE users SET phone = ? WHERE id = ?').run(contact, id);
@@ -317,9 +319,11 @@ export function createAdmin(ctx: Ctx) {
     if (method === 'GET' && path === '/transactions') return send(res, 200, listTxns(p));
     const tm = /^\/transactions\/([0-9a-f-]{36})\/([^/]{1,100})$/.exec(path);
     if (tm && method === 'DELETE') {
-      const n = Number(db.prepare('DELETE FROM txns WHERE user_id = ? AND id = ?').run(tm[1]!, decodeURIComponent(tm[2]!)).changes);
+      let txnId: string;
+      try { txnId = decodeURIComponent(tm[2]!); } catch { throw new HttpError(400, 'Bad transaction id'); }
+      const n = Number(db.prepare('DELETE FROM txns WHERE user_id = ? AND id = ?').run(tm[1]!, txnId).changes);
       if (!n) throw new HttpError(404, 'Transaction not found');
-      audit('txn.delete', tm[1]!, { id: decodeURIComponent(tm[2]!) }, ip);
+      audit('txn.delete', tm[1]!, { id: txnId }, ip);
       return send(res, 200, { ok: true });
     }
 
