@@ -18,6 +18,13 @@ const MAX_AVATAR_BODY = 512 * 1024;
 
 const MAX_BATCH = 1000;
 const MAX_USER_TXNS = Number(process.env.MAX_USER_TXNS ?? 100_000);
+// Development only: exact origins (e.g. http://localhost:8081 for Expo web) allowed to call the API from a browser.
+// The native app needs no CORS, so this stays empty unless set, and is never honoured in production.
+const DEV_CORS_ORIGINS = new Set((process.env.DEV_CORS_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean));
+if (DEV_CORS_ORIGINS.size && process.env.NODE_ENV === 'production') {
+  console.error('DEV_CORS_ORIGINS is ignored when NODE_ENV=production');
+  DEV_CORS_ORIGINS.clear();
+}
 const MAX_JSON_DEPTH = 32; // SQLite's json_extract fails past 1000 levels, which would break every admin report
 
 const db = new DatabaseSync(DB_PATH);
@@ -571,6 +578,19 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
 }
 
 const server = http.createServer((req, res) => {
+  const origin = req.headers.origin;
+  if (origin && DEV_CORS_ORIGINS.has(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, {
+        'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization, Cache-Control',
+        'Access-Control-Max-Age': '600',
+      });
+      return void res.end();
+    }
+  }
   route(req, res).catch((e) => {
     if (e instanceof HttpError) return send(res, e.status, { error: e.message });
     console.error(e);
