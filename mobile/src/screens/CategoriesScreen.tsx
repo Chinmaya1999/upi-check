@@ -3,7 +3,7 @@ import { FlatList, Modal, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { CATEGORIES, addDays, categoryReport, dayKeyOf, formatINR, type CategoryReportRow, type Transaction } from '@upi/core';
-import { radius, space, useTheme } from '../theme';
+import { space, useTheme } from '../theme';
 import { useStore } from '../data/store';
 import { Card, Tap } from '../components/ui';
 import { TxnDetail } from '../components/TxnDetail';

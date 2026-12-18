@@ -7,7 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { formatINR } from '@upi/core';
 import { space, useTheme } from '../theme';
 import { useStore } from '../data/store';
-import { PERIODS, PERIOD_LABEL, statuses, type BudgetStatus, type Period } from '../data/budgets';
+import { PERIOD_LABEL, statuses, type BudgetStatus, type Period } from '../data/budgets';
 import { Button, Card, Eyebrow, Tap } from '../components/ui';
 import { BudgetRing } from '../components/Charts';
 import { AnimatedAmount } from '../components/AnimatedAmount';

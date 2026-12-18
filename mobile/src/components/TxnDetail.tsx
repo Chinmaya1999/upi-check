@@ -7,7 +7,7 @@ import { space, useTheme } from '../theme';
 import { bankOf } from '../data/banks';
 import { BankBadge } from './BankBadge';
 import { Button } from './ui';
-import { Field, Muted, rupees } from './form';
+import { Field, Muted } from './form';
 import { useStore } from '../data/store';
 import { AddTransactionModal } from '../screens/AddTransactionModal';
 

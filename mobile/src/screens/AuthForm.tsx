@@ -25,7 +25,7 @@ function OtpInput({ value, onChange }: { value: string; onChange: (v: string) =>
   );
 }
 
-export function AuthForm({ initial, onDone, onBack }: { initial: 'login' | 'register'; onDone: (p: Profile) => void; onBack?: () => void }) {
+export function AuthForm({ initial, onDone }: { initial: 'login' | 'register'; onDone: (p: Profile) => void }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();

@@ -40,7 +40,6 @@ export function HomeScreen({ profile, onAdd, onSeeAll, onProfile, onBudgets, onR
   const reduce = useReducedMotion() || motion.enterMs === 0;
   const { ready, txns, dashboard: d, refresh, error, server } = useStore();
   const [refreshing, setRefreshing] = useState(false);
-  const [busy, setBusy] = useState(false);
 
   const onRefresh = useCallback(async () => { setRefreshing(true); await refresh(); setRefreshing(false); }, [refresh]);
   const enter = (i: number) => (reduce ? undefined : FadeInDown.delay(120 + i * motion.staggerMs).duration(motion.enterMs));

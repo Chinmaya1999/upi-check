@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Keyboard, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Speech from 'expo-speech';
@@ -75,7 +75,6 @@ export function AskMoney({ onOpen }: { onOpen: (t: Transaction) => void }) {
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [voiceReply, setVoiceReply] = useState(true); // read answers aloud (always when the question was spoken)
-  const spoke = useRef(false);
 
   const say = (text: string) => {
     Speech.stop();
@@ -95,7 +94,7 @@ export function AskMoney({ onOpen }: { onOpen: (t: Transaction) => void }) {
   useSpeechRecognitionEvent('result', (e) => {
     const said = e.results[0]?.transcript ?? '';
     setQ(said);
-    if (e.isFinal && said.trim()) { spoke.current = true; ask(said, true); }
+    if (e.isFinal && said.trim()) ask(said, true);
   });
   useSpeechRecognitionEvent('error', (e) => {
     setListening(false);
@@ -107,7 +106,7 @@ export function AskMoney({ onOpen }: { onOpen: (t: Transaction) => void }) {
     Speech.stop(); setSpeaking(false);
     const p = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
     if (!p.granted) { Alert.alert('Microphone is off', 'Allow the microphone for PaisaDuniya to ask by voice.'); return; }
-    setQ(''); spoke.current = false;
+    setQ('');
     ExpoSpeechRecognitionModule.start({ lang: 'en-IN', interimResults: true, maxAlternatives: 1, continuous: false });
   };
 

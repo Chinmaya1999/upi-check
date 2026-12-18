@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Text, View, useWindowDimensions } from 'react-native';
+import { Text, View } from 'react-native';
 import Animated, { FadeInRight, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -19,7 +19,6 @@ const PAGES = [
 export function OnboardingScreen({ onDone, startAtForm = false }: { onDone: (p: Profile) => void; startAtForm?: boolean }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
   const reduce = useReducedMotion();
   const [landed, setLanded] = useState(startAtForm);
   const [step, setStep] = useState(startAtForm ? 3 : 0); // 0..2 info, 3 account form
