@@ -1,3 +1,4 @@
+import { CashHandsIcon } from '../components/CashHandsIcon';
 import React from 'react';
 import { Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
@@ -44,10 +45,12 @@ function Item({ name, focused, onPress }: { name: string; focused: boolean; onPr
 function CenterAdd({ onPress }: { onPress: () => void }) {
   const { colors } = useTheme();
   return (
-    <Tap onPress={onPress} label="Add transaction" style={{ width: 64, alignItems: 'center' }}>
+    <Tap onPress={onPress} label="Add cash transaction" style={{ width: 64, alignItems: 'center' }}>
       <View style={{ marginTop: -30, width: 60, height: 60, borderRadius: 30, shadowColor: colors.brand, shadowOpacity: 0.7, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 14 }}>
         <LinearGradient colors={[...brandGradient(colors.brand)].reverse() as [string, string, string]} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={{ flex: 1, borderRadius: 30, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: colors.bg }}>
-          <Ionicons name="add" size={32} color={colors.onBrand} />
+          <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: '#FFF8E7', alignItems: 'center', justifyContent: 'center' }}>
+            <CashHandsIcon size={40} />
+          </View>
         </LinearGradient>
       </View>
     </Tap>

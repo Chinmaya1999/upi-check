@@ -14,13 +14,15 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "permissions": [
-        "USE_BIOMETRIC"
+        "USE_BIOMETRIC",
+        "RECORD_AUDIO"
       ]
     },
     "plugins": [
       "expo-secure-store",
       "expo-sqlite",
-      "expo-local-authentication"
+      "expo-local-authentication",
+      ["expo-speech-recognition", { "microphonePermission": "Allow PaisaDuniya to use the microphone so you can ask about your money by voice.", "speechRecognitionPermission": "Allow PaisaDuniya to turn your voice into a question." }]
     ],
     "icon": "./assets/icon.png"
   }

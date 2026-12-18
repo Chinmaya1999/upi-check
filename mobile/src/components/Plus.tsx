@@ -37,7 +37,8 @@ export function PlusCard() {
   const [open, setOpen] = useState(false);
   const { active, expired } = membership(plan);
   // An older server does not say `offered`; show the card as before.
-  if (!active && (plan.offered === false || !plan.plans.length)) return null;
+  // Members get a diamond in the Home header instead (see PlusBadge), not this card.
+  if (active || plan.offered === false || !plan.plans.length) return null;
   const from = Math.min(...plan.plans.map((p) => p.amount));
   const sub = active ? `Active until ${active}` : expired ? `Your plan ended on ${expired}` : plan.enabled ? `Unlock advanced features · from ₹${from}` : 'Advanced features · opening soon';
   const action = active ? 'Open' : expired ? 'Renew' : 'Subscribe';
@@ -56,6 +57,23 @@ export function PlusCard() {
             <Text style={{ color: colors.onBrand, fontSize: 12.5, fontWeight: '800' }}>{action}</Text>
           </View>
         </LinearGradient>
+      </Tap>
+      {open ? <PremiumScreen visible onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+}
+
+/** For Plus members only: a small diamond for the Home header. Tapping it opens the Plus screen (features, extend, expiry). */
+export function PlusBadge() {
+  const { colors } = useTheme();
+  const { plan } = usePlan();
+  const [open, setOpen] = useState(false);
+  const { active } = membership(plan);
+  if (!active) return null;
+  return (
+    <>
+      <Tap onPress={() => setOpen(true)} label={`PaisaDuniya Plus, active until ${active}`} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.brand, alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name="diamond" size={19} color={colors.brand} />
       </Tap>
       {open ? <PremiumScreen visible onClose={() => setOpen(false)} /> : null}
     </>

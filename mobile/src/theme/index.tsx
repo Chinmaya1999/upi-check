@@ -72,9 +72,9 @@ const validFestival = (f: any): f is Festival => !!f && typeof f.id === 'string'
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const system = useColorScheme();
-  const [mode, setModeState] = useState<Mode>('system');
+  const [mode, setModeState] = useState<Mode>('light');
   const setMode = useCallback((m: Mode) => { setModeState(m); db.setMeta('themeMode', m).catch(() => {}); }, []);
-  useEffect(() => { db.getMeta('themeMode').then((m) => { if (m === 'light' || m === 'dark') setModeState(m); }).catch(() => {}); }, []);
+  useEffect(() => { db.getMeta('themeMode').then((m) => { if (m === 'light' || m === 'dark' || m === 'system') setModeState(m); }).catch(() => {}); }, []);
   const [design, setDesign] = useState<ResolvedDesign>(DEFAULT_DESIGN);
   const [festival, setFestival] = useState<Festival | null>(null);
   const isDark = mode === 'system' ? system === 'dark' : mode === 'dark';

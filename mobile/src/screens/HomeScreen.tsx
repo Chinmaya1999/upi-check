@@ -21,7 +21,7 @@ import { TransactionRow } from '../components/TransactionRow';
 import type { Profile } from '../data/session';
 import type { Page } from './PlannerScreen';
 import { LuxeHome } from '../components/Luxe';
-import { PlusCard } from '../components/Plus';
+import { PlusBadge, PlusCard } from '../components/Plus';
 import { FestivalBanner, FestivalOverlay } from '../components/Festival';
 
 const greeting = () => {
@@ -55,9 +55,7 @@ export function HomeScreen({ profile, onAdd, onSeeAll, onProfile, onBudgets, onR
           <Text style={{ color: colors.text, fontSize: 24, fontWeight: '800', letterSpacing: -0.5 }}>{capitalize(profile.name).split(' ')[0]}</Text>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Tap onPress={onAdd} label="Add transaction" style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="add" size={24} color={colors.text} />
-          </Tap>
+          <PlusBadge />
           <Tap onPress={onProfile} label="Open profile"><Avatar name={profile.name} size={42} /></Tap>
         </View>
       </View>

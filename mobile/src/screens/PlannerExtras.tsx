@@ -1,10 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Keyboard, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as Speech from 'expo-speech';
+import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { SAMPLE_QUESTIONS, askMoney, billDue, dayKeyOf, debtTotals, formatINR, latestBalances, netWorth, summarizeRange, addDays, type Answer, type Transaction } from '@upi/core';
 import { radius, space, useTheme } from '../theme';
 import { useStore } from '../data/store';
-import { Button, Card, Eyebrow, Tap } from '../components/ui';
+import { AiButton, Button, Card, Eyebrow, Tap } from '../components/ui';
 import { Chips, Field, Line, Muted, rupees } from '../components/form';
 import { TransactionRow } from '../components/TransactionRow';
 import { bankOf } from '../data/banks';
@@ -62,20 +64,74 @@ export function MoneySnapshot() {
   );
 }
 
+/** What the voice reads aloud: rupee amounts as words, and the minus sign said as "minus". */
+const speakable = (t: string) => t.replace(/₹\s?([\d,.]+)/g, (_, n: string) => `${n.replace(/,/g, '')} rupees`).replace(/−/g, 'minus ').replace(/×/g, ' times');
+
 export function AskMoney({ onOpen }: { onOpen: (t: Transaction) => void }) {
   const { colors } = useTheme();
   const { txns, budgetPaise, now } = useStore();
   const [q, setQ] = useState('');
   const [answer, setAnswer] = useState<(Answer & { q: string }) | null>(null);
-  const ask = (text: string) => { if (!text.trim()) return; setAnswer({ ...askMoney(text, txns, budgetPaise, now), q: text }); setQ(''); Keyboard.dismiss(); };
+  const [listening, setListening] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [voiceReply, setVoiceReply] = useState(true); // read answers aloud (always when the question was spoken)
+  const spoke = useRef(false);
+
+  const say = (text: string) => {
+    Speech.stop();
+    setSpeaking(true);
+    Speech.speak(speakable(text), { language: 'en-IN', rate: 0.98, onDone: () => setSpeaking(false), onStopped: () => setSpeaking(false), onError: () => setSpeaking(false) });
+  };
+  const ask = (text: string, viaVoice = false) => {
+    if (!text.trim()) return;
+    const a = { ...askMoney(text, txns, budgetPaise, now), q: text };
+    setAnswer(a); setQ(''); Keyboard.dismiss();
+    if (viaVoice || voiceReply) say(a.text);
+  };
+  useEffect(() => () => { Speech.stop(); try { ExpoSpeechRecognitionModule.abort(); } catch { /* not listening */ } }, []);
+
+  useSpeechRecognitionEvent('start', () => setListening(true));
+  useSpeechRecognitionEvent('end', () => setListening(false));
+  useSpeechRecognitionEvent('result', (e) => {
+    const said = e.results[0]?.transcript ?? '';
+    setQ(said);
+    if (e.isFinal && said.trim()) { spoke.current = true; ask(said, true); }
+  });
+  useSpeechRecognitionEvent('error', (e) => {
+    setListening(false);
+    if (e.error !== 'aborted' && e.error !== 'no-speech') Alert.alert('Could not hear you', e.error === 'not-allowed' ? 'Allow the microphone for PaisaDuniya in your phone settings and try again.' : e.message || 'Please try again.');
+  });
+
+  const mic = async () => {
+    if (listening) { ExpoSpeechRecognitionModule.stop(); return; }
+    Speech.stop(); setSpeaking(false);
+    const p = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+    if (!p.granted) { Alert.alert('Microphone is off', 'Allow the microphone for PaisaDuniya to ask by voice.'); return; }
+    setQ(''); spoke.current = false;
+    ExpoSpeechRecognitionModule.start({ lang: 'en-IN', interimResults: true, maxAlternatives: 1, continuous: false });
+  };
+
   return (
     <>
       <Field label="Ask about your money" value={q} onChangeText={setQ} returnKeyType="search" onSubmitEditing={() => ask(q)} />
-      <Button title="Ask" onPress={() => ask(q)} />
+      <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+        <View style={{ flex: 1 }}><AiButton title="Ask" onPress={() => ask(q)} /></View>
+        <Tap onPress={mic} label={listening ? 'Stop listening' : 'Ask by voice'} style={{ width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', backgroundColor: listening ? colors.expense : colors.card, borderWidth: 1, borderColor: listening ? colors.expense : colors.brand }}>
+          <Ionicons name={listening ? 'stop' : 'mic'} size={24} color={listening ? '#fff' : colors.brand} />
+        </Tap>
+        <Tap onPress={() => { setVoiceReply((v) => !v); Speech.stop(); setSpeaking(false); }} label={voiceReply ? 'Turn spoken answers off' : 'Turn spoken answers on'} style={{ width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
+          <Ionicons name={voiceReply ? 'volume-high' : 'volume-mute'} size={22} color={voiceReply ? colors.brand : colors.textMuted} />
+        </Tap>
+      </View>
+      {listening ? <Muted>Listening… ask your question, for example “How much did I spend on food this month?”</Muted> : null}
       {answer ? (
         <Card style={{ gap: space.sm }}>
           <Muted>{answer.q}</Muted>
           <Text style={{ color: colors.text, fontSize: 17, fontWeight: '700', lineHeight: 24 }}>{answer.text}</Text>
+          <Tap onPress={() => (speaking ? (Speech.stop(), setSpeaking(false)) : say(answer.text))} label={speaking ? 'Stop reading' : 'Listen to the answer'} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 }}>
+            <Ionicons name={speaking ? 'stop-circle' : 'play-circle'} size={22} color={colors.brand} />
+            <Text style={{ color: colors.brand, fontWeight: '700', fontSize: 13 }}>{speaking ? 'Stop' : 'Listen'}</Text>
+          </Tap>
           {answer.txns.slice(0, 8).map((t) => <TransactionRow key={t.id} t={t} showDate onPress={onOpen} />)}
           {answer.txns.length > 8 ? <Muted>and {answer.txns.length - 8} more.</Muted> : null}
         </Card>
@@ -86,7 +142,7 @@ export function AskMoney({ onOpen }: { onOpen: (t: Transaction) => void }) {
           <Text style={{ color: colors.text }}>{s}</Text>
         </Tap>
       ))}
-      <Muted>Answers are worked out on your phone from your own transactions. Nothing is sent anywhere. It understands questions like these, not open conversation.</Muted>
+      <Muted>Answers are worked out on your phone from your own transactions, which are never sent anywhere. If you speak, your phone’s speech service turns your voice into text, so only the words you say leave the device. It understands money questions in English and Hinglish, not open conversation.</Muted>
     </>
   );
 }

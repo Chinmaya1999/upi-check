@@ -77,7 +77,7 @@ export function AddTransactionModal({ visible, onClose, edit }: { visible: boole
         <Animated.View style={[{ backgroundColor: colors.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: '90%' }, shakeS]}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: space.xl, gap: space.md }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text style={{ color: colors.text, fontSize: 20, fontWeight: '800' }}>{edit ? 'Edit transaction' : 'Add transaction'}</Text>
+              <Text style={{ color: colors.text, fontSize: 20, fontWeight: '800' }}>{edit ? 'Edit transaction' : 'Add cash transaction'}</Text>
               <Tap onPress={onClose} label="Close"><Ionicons name="close" size={26} color={colors.textMuted} /></Tap>
             </View>
             <View style={{ flexDirection: 'row', backgroundColor: colors.cardAlt, borderRadius: radius.md, padding: 4 }}>
