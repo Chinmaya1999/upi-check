@@ -153,8 +153,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const setLimit = useCallback(async (p: Period, paise: number | null) => {
     try {
       await db.setMeta(p === 'month' ? 'budget' : `limit_${p}`, String(paise ?? 0));
-      if (paise) await ensureNotifyPermission(); // ask once, at the moment it matters
-      await refresh();
+      await refresh(); // show the new budget first; a failing permission prompt must never leave the screens stale
+      if (paise) await ensureNotifyPermission().catch(() => {}); // ask once, at the moment it matters
     } catch (e) { failed('Could not save the budget')(e); }
   }, [refresh]);
   const setPrefs = useCallback(async (patch: Partial<Prefs>) => {

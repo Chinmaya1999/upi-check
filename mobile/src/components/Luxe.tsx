@@ -6,10 +6,12 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { Easing, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient as SvgGradient, Stop, Text as SvgText } from 'react-native-svg';
-import { CATEGORIES, categoryBreakdown, monthDays, formatINR, monthStart, recurringPayments, safeToSpendToday, type Dashboard, type Transaction } from '@upi/core';
+import { CATEGORIES, addDays, categoryBreakdown, monthDays, formatINR, monthStart, recurringPayments, safeToSpendToday, summarizeRange, type Dashboard, type Transaction } from '@upi/core';
 import { TxnDetail } from './TxnDetail';
 import { radius, space, useTheme } from '../theme';
 import { useStore } from '../data/store';
+import * as db from '../data/db';
+import { spentIn } from '../data/budgets';
 import { AnimatedAmount } from './AnimatedAmount';
 import { TransactionRow } from './TransactionRow';
 import { ShareBar } from './Viz';
@@ -35,8 +37,8 @@ function Coins() {
     </G>
   );
   return (
-    <Animated.View style={[{ position: 'absolute', right: 14, top: 14 }, float]} pointerEvents="none">
-      <Svg width={96} height={104}>
+    <Animated.View style={[{ position: 'absolute', right: 12, top: 10 }, float]} pointerEvents="none">
+      <Svg width={76} height={82} viewBox="0 0 96 104">
         <Defs>
           <SvgGradient id="gold" x1="0" y1="0" x2="1" y2="1">
             <Stop offset="0" stopColor="#FBE9B7" /><Stop offset="0.45" stopColor={GOLD} /><Stop offset="1" stopColor="#A67C33" />
@@ -51,53 +53,84 @@ function Coins() {
   );
 }
 
+type SpendPeriod = 'day' | 'week' | 'month' | 'year';
+const SPEND_PERIODS: [SpendPeriod, string, string][] = [['day', 'Today', 'SPENT TODAY'], ['week', 'Week', 'SPENT THIS WEEK'], ['month', 'Month', 'SPENT THIS MONTH'], ['year', 'Year', 'SPENT THIS YEAR']];
+
 function MoneyCard({ d, onBudgets }: { d: Dashboard; onBudgets: () => void }) {
-  const b = d.budget;
-  const safe = b ? safeToSpendToday(b, d.today.expensePaise) : null;
+  const { txns, limits, now } = useStore();
+  const [period, setPeriod] = useState<SpendPeriod>('month');
+  const [pick, setPick] = useState(false);
+  useEffect(() => { db.getMeta('homePeriod').then((v) => { if (v === 'day' || v === 'week' || v === 'month' || v === 'year') setPeriod(v); }).catch(() => {}); }, []);
+  const choose = (p: SpendPeriod) => { setPeriod(p); setPick(false); db.setMeta('homePeriod', p).catch(() => {}); };
+  const today = d.today.dayKey;
+  const range = useMemo(() => {
+    const monday = addDays(today, -((new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7));
+    return period === 'day' ? { from: today, to: today } : period === 'week' ? { from: monday, to: today } : period === 'year' ? { from: `${today.slice(0, 4)}-01-01`, to: today } : { from: monthStart(today), to: today };
+  }, [period, today]);
+  const view = useMemo(() => (period === 'month' ? { spent: d.month.expensePaise, got: d.month.incomePaise } : (() => { const r = summarizeRange(txns, range.from, range.to); return { spent: r.expensePaise, got: r.incomePaise }; })()), [period, range, txns, d.month]);
+  const [, chipLabel, title] = SPEND_PERIODS.find((x) => x[0] === period)!;
+  // Monthly budget first; if only a weekly or daily limit was set, show that one instead of "Set a budget".
+  const fallback = !d.budget ? (['week', 'day'] as const).map((p) => ({ p, limit: limits[p] })).find((x) => x.limit) : undefined;
+  const fb = fallback ? (() => { const spent = spentIn(txns, fallback.p, now); const lim = fallback.limit!; return { monthlyPaise: lim, remainingPaise: lim - spent, usedPct: Math.round((spent / lim) * 100) }; })() : null;
+  const b = d.budget ?? fb;
+  const bLabel = d.budget ? '' : fallback ? (fallback.p === 'week' ? 'WEEKLY ' : 'DAILY ') : '';
+  const safe = d.budget ? safeToSpendToday(d.budget, d.today.expensePaise) : null;
   const stat = (label: string, value: string, color = INK) => (
     <View style={{ flex: 1 }}>
       <Text style={{ color: SOFT, fontSize: 11.5 }}>{label}</Text>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={{ color, fontSize: 17, fontWeight: '800', marginTop: 3 }}>{value}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={{ color, fontSize: 16, fontWeight: '800', marginTop: 2 }}>{value}</Text>
     </View>
   );
   return (
     <LinearGradient colors={['#2B2820', '#141419', '#0E0E12']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-      style={{ borderRadius: radius.lg + 4, padding: 22, borderWidth: 1, borderColor: 'rgba(217,184,114,0.35)', overflow: 'hidden' }}>
+      style={{ borderRadius: radius.lg + 4, padding: 16, borderWidth: 1, borderColor: 'rgba(217,184,114,0.35)', overflow: 'hidden' }}>
       <Coins />
-      <Text style={{ color: GOLD, fontSize: 11, fontWeight: '800', letterSpacing: 2 }}>SPENT THIS MONTH</Text>
-      <AnimatedAmount paise={d.month.expensePaise} style={{ color: INK, fontSize: 40, fontWeight: '800', letterSpacing: -1, marginTop: 8, marginRight: 90 }} />
-      {b ? (
-        <Tap onPress={onBudgets} label={`Budget: ${formatINR(Math.max(0, b.remainingPaise))} left. Tap to change`} style={{ marginTop: 14, padding: 12, borderRadius: 16, backgroundColor: 'rgba(245,241,232,0.06)', borderWidth: 1, borderColor: 'rgba(217,184,114,0.22)', gap: 9 }}>
-          {(() => {
-            const over = b.remainingPaise < 0, hot = !over && b.usedPct >= 85;
-            const tone = over ? '#F2766B' : hot ? '#F5A94E' : GOLD;
-            return (
-              <>
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <Text style={{ color: SOFT, fontSize: 11.5, fontWeight: '700', letterSpacing: 0.4 }}>{over ? 'OVER BUDGET' : 'BUDGET LEFT'}</Text>
-                  <Text style={{ color: tone, fontSize: 11.5, fontWeight: '800' }}>{Math.min(999, Math.round(b.usedPct))}% used</Text>
-                </View>
-                <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: over ? '#F2766B' : INK, fontSize: 24, fontWeight: '800', letterSpacing: -0.5 }}>
-                  {over ? `−${formatINR(-b.remainingPaise)}` : formatINR(b.remainingPaise)}
-                </Text>
-                <View style={{ height: 8, borderRadius: 4, backgroundColor: 'rgba(245,241,232,0.12)', overflow: 'hidden' }}>
-                  <LinearGradient colors={over ? ['#F2766B', '#D9473B'] : hot ? ['#F5A94E', '#E0822B'] : ['#B8924A', '#F1D58A']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
-                    style={{ width: `${Math.max(3, Math.min(100, b.usedPct))}%`, height: '100%', borderRadius: 4 }} />
-                </View>
-                <Text style={{ color: SOFT, fontSize: 11.5 }}>of {formatINR(b.monthlyPaise)} · {formatINR(b.safeDailyPaise)} a day keeps you on track</Text>
-              </>
-            );
-          })()}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, zIndex: 3 }}>
+        <Text style={{ color: GOLD, fontSize: 11, fontWeight: '800', letterSpacing: 2 }}>{title}</Text>
+        {/* Negative margins keep this row as tall as the label alone, so the card does not grow. */}
+        <Tap onPress={() => setPick((v) => !v)} label={`Change period, now ${chipLabel}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginVertical: -9, height: 26, paddingHorizontal: 9, borderRadius: 13, borderWidth: 1, borderColor: pick ? GOLD : 'rgba(217,184,114,0.45)', backgroundColor: pick ? 'rgba(217,184,114,0.18)' : 'rgba(245,241,232,0.06)' }}>
+          <Ionicons name="options-outline" size={14} color={GOLD} />
+          <Text style={{ color: GOLD, fontSize: 11, fontWeight: '800' }}>{chipLabel}</Text>
+          <Ionicons name={pick ? 'chevron-up' : 'chevron-down'} size={11} color={GOLD} />
         </Tap>
-      ) : (
-        <Tap onPress={onBudgets} label="Set a budget" style={{ alignSelf: 'flex-start', marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: 'rgba(217,184,114,0.6)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 }}>
+      </View>
+      {pick ? (
+        <View style={{ position: 'absolute', top: 38, left: 14, zIndex: 5, flexDirection: 'row', gap: 6, padding: 5, borderRadius: 999, backgroundColor: 'rgba(20,20,25,0.96)', borderWidth: 1, borderColor: 'rgba(217,184,114,0.5)' }}>
+          {SPEND_PERIODS.map(([id, name]) => {
+            const on = id === period;
+            return (
+              <Tap key={id} onPress={() => choose(id)} label={`Show ${name}`} style={{ height: 30, paddingHorizontal: 13, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? GOLD : 'transparent' }}>
+                <Text style={{ color: on ? '#1B1608' : INK, fontWeight: '800', fontSize: 12.5 }}>{name}</Text>
+              </Tap>
+            );
+          })}
+        </View>
+      ) : null}
+      <AnimatedAmount paise={view.spent} style={{ color: INK, fontSize: 34, fontWeight: '800', letterSpacing: -0.8, marginTop: 4, marginRight: 80 }} />
+      {b ? (() => {
+        const over = b.remainingPaise < 0, hot = !over && b.usedPct >= 85;
+        const tone = over ? '#F2766B' : hot ? '#F5A94E' : '#3CCB8F';
+        return (
+          <Tap onPress={onBudgets} label={`${bLabel.toLowerCase()}budget ${formatINR(b.monthlyPaise)}, spent ${formatINR(b.monthlyPaise - b.remainingPaise)}, ${over ? 'over by' : 'left'} ${formatINR(Math.abs(b.remainingPaise))}. Tap to change`}
+            style={{ alignSelf: 'flex-start', maxWidth: '100%', marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: 'rgba(217,184,114,0.6)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
+            <Ionicons name="wallet-outline" size={15} color={GOLD} />
+            <Text numberOfLines={1} adjustsFontSizeToFit style={{ flexShrink: 1, color: SOFT, fontSize: 12 }}>
+              {bLabel ? `${bLabel[0]}${bLabel.slice(1).toLowerCase()}`.trim() + ' ' : ''}Budget <Text style={{ color: INK, fontWeight: '800' }}>{formatINR(b.monthlyPaise)}</Text>
+              {'  ·  '}Spent <Text style={{ color: GOLD, fontWeight: '800' }}>{formatINR(b.monthlyPaise - b.remainingPaise)}</Text>
+              {'  ·  '}{over ? 'Over' : 'Left'} <Text style={{ color: tone, fontWeight: '800' }}>{formatINR(Math.abs(b.remainingPaise))}</Text>
+            </Text>
+          </Tap>
+        );
+      })()
+      : (
+        <Tap onPress={onBudgets} label="Set a budget" style={{ alignSelf: 'flex-start', marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: 'rgba(217,184,114,0.6)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 }}>
           <Ionicons name="add-circle-outline" size={15} color={GOLD} />
           <Text style={{ color: GOLD, fontWeight: '700', fontSize: 12.5 }}>Set a budget</Text>
         </Tap>
       )}
-      <View style={{ flexDirection: 'row', gap: 12, marginTop: 22, paddingTop: 14, borderTopWidth: 1, borderTopColor: 'rgba(245,241,232,0.1)' }}>
+      <View style={{ flexDirection: 'row', gap: 12, marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: 'rgba(245,241,232,0.1)' }}>
         {stat('Today', formatINR(d.today.expensePaise))}
-        {stat('Received', formatINR(d.month.incomePaise), '#3CCB8F')}
+        {stat(period === 'month' ? 'Received' : `Received · ${chipLabel.toLowerCase()}`, formatINR(view.got), '#3CCB8F')}
         {safe ? stat(safe.leftPaise < 0 ? 'Over today' : 'Safe today', formatINR(Math.abs(safe.leftPaise)), safe.leftPaise < 0 ? '#F2766B' : GOLD) : stat('Payments today', String(d.today.count))}
       </View>
     </LinearGradient>
@@ -124,14 +157,14 @@ function HomeCalendar({ today, onOpen }: { today: string; onOpen: () => void }) 
     setSel(next === today.slice(0, 7) ? today : `${next}-01`);
   };
   return (
-    <Card style={{ gap: 6, paddingVertical: space.md, paddingHorizontal: space.sm }}>
+    <Card style={{ gap: 4, paddingVertical: space.sm, paddingHorizontal: space.md, alignSelf: 'stretch' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.sm }}>
         <Tap onPress={() => shift(-1)} label="Previous month"><Ionicons name="chevron-back" size={22} color={colors.text} /></Tap>
         <Text style={{ color: colors.text, fontWeight: '800', fontSize: 16 }}>{title}</Text>
         <Tap onPress={() => shift(1)} label="Next month"><Ionicons name="chevron-forward" size={22} color={colors.text} /></Tap>
       </View>
       <View style={{ flexDirection: 'row' }}>
-        {['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((w) => <Text key={w} style={{ flex: 1, textAlign: 'center', color: colors.textMuted, fontSize: 11 }}>{w}</Text>)}
+        {['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((w) => <Text allowFontScaling={false} key={w} style={{ flex: 1, textAlign: 'center', color: colors.textMuted, fontSize: 11 }}>{w}</Text>)}
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
         {Array.from({ length: lead }, (_, i) => <View key={`x${i}`} style={{ width: `${100 / 7}%` }} />)}
@@ -141,15 +174,15 @@ function HomeCalendar({ today, onOpen }: { today: string; onOpen: () => void }) 
             <View key={x.dayKey} style={{ width: `${100 / 7}%`, padding: 1.5 }}>
               <Tap onPress={() => setSel(x.dayKey)} label={`${label(x.dayKey)}, spent ${formatINR(x.expensePaise)}${x.incomePaise ? `, received ${formatINR(x.incomePaise)}` : ''}`}
                 style={{ height: 41, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? colors.brand : 'transparent', borderWidth: due || isToday ? 1 : 0, borderColor: due ? colors.warning : colors.brand }}>
-                <Text style={{ color: on ? colors.onBrand : colors.text, fontWeight: '700', fontSize: 12.5, lineHeight: 15 }}>{Number(x.dayKey.slice(8))}</Text>
-                <Text numberOfLines={1} style={{ alignSelf: 'stretch', textAlign: 'center', color: on ? colors.onBrand : colors.expense, fontSize: 9, lineHeight: 10 }}>{x.expensePaise ? short(x.expensePaise) : ' '}</Text>
-                <Text numberOfLines={1} style={{ alignSelf: 'stretch', textAlign: 'center', color: on ? colors.onBrand : colors.income, fontSize: 9, lineHeight: 10 }}>{x.incomePaise ? `+${short(x.incomePaise)}` : ' '}</Text>
+                <Text allowFontScaling={false} style={{ color: on ? colors.onBrand : colors.text, fontWeight: '700', fontSize: 13, lineHeight: 16 }}>{Number(x.dayKey.slice(8))}</Text>
+                <Text allowFontScaling={false} numberOfLines={1} style={{ alignSelf: 'stretch', textAlign: 'center', color: on ? colors.onBrand : colors.expense, fontSize: 9.5, lineHeight: 11 }}>{x.expensePaise ? short(x.expensePaise) : ' '}</Text>
+                <Text allowFontScaling={false} numberOfLines={1} style={{ alignSelf: 'stretch', textAlign: 'center', color: on ? colors.onBrand : colors.income, fontSize: 9.5, lineHeight: 11 }}>{x.incomePaise ? `+${short(x.incomePaise)}` : ' '}</Text>
               </Tap>
             </View>
           );
         })}
       </View>
-      <View style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 8, paddingHorizontal: space.sm, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <View style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 6, paddingHorizontal: space.sm, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <View style={{ flex: 1 }}>
           <Text style={{ color: colors.text, fontWeight: '700', fontSize: 12.5 }}>{label(sel)}{sel === today ? ' · Today' : ''}</Text>
           <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '700', marginTop: 2 }}>

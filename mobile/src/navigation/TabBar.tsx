@@ -1,9 +1,9 @@
-import { CashHandsIcon } from '../components/CashHandsIcon';
 import React from 'react';
 import { Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { CashExchangeIcon } from '../components/CashExchangeIcon';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { brandGradient, useTheme } from '../theme';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -14,7 +14,7 @@ const ICONS: Record<string, [string, string]> = {
   Analytics: ['stats-chart', 'stats-chart-outline'], Tools: ['grid', 'grid-outline'], Budgets: ['wallet', 'wallet-outline'], Profile: ['person', 'person-outline'], Add: ['add-circle', 'add-circle-outline'],
 };
 
-const LABEL: Record<string, string> = { Transactions: 'Activity', Analytics: 'Insights' };
+const LABEL: Record<string, string> = { Transactions: 'Activity', Analytics: 'Report' };
 const HIDDEN = new Set(['Budgets', 'Profile']);   // real routes (opened from Tools and the Home avatar), just not tabs
 
 function Item({ name, focused, onPress }: { name: string; focused: boolean; onPress: () => void }) {
@@ -48,8 +48,8 @@ function CenterAdd({ onPress }: { onPress: () => void }) {
     <Tap onPress={onPress} label="Add cash transaction" style={{ width: 64, alignItems: 'center' }}>
       <View style={{ marginTop: -30, width: 60, height: 60, borderRadius: 30, shadowColor: colors.brand, shadowOpacity: 0.7, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 14 }}>
         <LinearGradient colors={[...brandGradient(colors.brand)].reverse() as [string, string, string]} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={{ flex: 1, borderRadius: 30, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: colors.bg }}>
-          <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: '#FFF8E7', alignItems: 'center', justifyContent: 'center' }}>
-            <CashHandsIcon size={40} />
+          <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: '#FFF8E7', alignItems: 'center', justifyContent: 'center' }}>
+            <CashExchangeIcon size={40} />
           </View>
         </LinearGradient>
       </View>

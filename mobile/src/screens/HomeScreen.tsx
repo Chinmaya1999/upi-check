@@ -22,6 +22,7 @@ import type { Profile } from '../data/session';
 import type { Page } from './PlannerScreen';
 import { LuxeHome } from '../components/Luxe';
 import { PlusBadge, PlusCard } from '../components/Plus';
+import { FxChip } from '../components/FxChip';
 import { FestivalBanner, FestivalOverlay } from '../components/Festival';
 
 const greeting = () => {
@@ -54,6 +55,7 @@ export function HomeScreen({ profile, onAdd, onSeeAll, onProfile, onBudgets, onR
           <Text style={{ color: colors.text, fontSize: 24, fontWeight: '800', letterSpacing: -0.5 }}>{capitalize(profile.name).split(' ')[0]}</Text>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <FxChip />
           <PlusBadge />
           <Tap onPress={onProfile} label="Open profile"><Avatar name={profile.name} size={42} /></Tap>
         </View>
@@ -65,7 +67,7 @@ export function HomeScreen({ profile, onAdd, onSeeAll, onProfile, onBudgets, onR
 
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingTop: space.sm, paddingBottom: 120, paddingHorizontal: space.lg, gap: space.lg }}
+      contentContainerStyle={{ paddingTop: space.sm, paddingBottom: insets.bottom + 150, paddingHorizontal: space.lg, gap: space.lg }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} colors={[colors.brand]} progressBackgroundColor={colors.card} />}
     >
       {festival ? <FestivalBanner festival={festival} /> : null}
