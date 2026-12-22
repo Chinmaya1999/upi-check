@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, SectionList, Text, TextInput, View } from 'react-native';
-import Animated, { FadeInRight, useReducedMotion } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeInRight, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { newestFirst, addDays, dayKeyOf, filterTxns, formatINR, type Transaction } from '@upi/core';
@@ -164,30 +164,41 @@ export function TransactionsScreen() {
     </View>
   );
 
+  const [searching, setSearching] = useState(false);
+  const net = tot.c - tot.d;
+  const activeExtras = [selected ? selected.bank.name.replace(/ (Payments )?Bank$/, '') : null, filter !== 'all' ? (filter === 'debit' ? 'Spent only' : 'Received only') : null, q.trim() ? `“${q.trim()}”` : null, ...describeMore(more)].filter(Boolean) as string[];
+  const clearAll = () => { setBankId(null); setFilter('all'); setQ(''); setMore(NO_MORE); setSearching(false); };
+  const exportMenu = () => Alert.alert('Export these transactions', `${sections.rows.length} transaction${sections.rows.length === 1 ? '' : 's'} as shown on screen.`, [
+    { text: 'PDF report', onPress: exportPdf }, { text: 'CSV spreadsheet', onPress: exportCsv }, { text: 'Cancel', style: 'cancel' },
+  ]);
+  const iconBtn = (name: keyof typeof Ionicons.glyphMap, label: string, onPress: () => void, badge = 0, on = false) => (
+    <Tap onPress={onPress} label={label} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? colors.brand : colors.card }}>
+      <Ionicons name={name} size={20} color={on ? colors.onBrand : colors.text} />
+      {badge > 0 && <View style={{ position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><Text style={{ color: colors.onBrand, fontSize: 11, fontWeight: '800' }}>{badge}</Text></View>}
+    </Tap>
+  );
+
+  /** Pinned part: title, three small actions, and one row of date chips. Everything else scrolls away. */
   const header = (
     <View style={{ gap: space.sm, paddingTop: insets.top + space.sm, paddingBottom: space.sm, backgroundColor: colors.bg }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Text numberOfLines={1} adjustsFontSizeToFit style={{ flex: 1, color: colors.text, fontSize: 28, fontWeight: '800', letterSpacing: -0.8 }}>Transactions</Text>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Tap onPress={() => setSheet(true)} label="More filters" style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, height: 38, borderRadius: 19, backgroundColor: colors.card }}>
-          <Ionicons name="options-outline" size={17} color={colors.text} />
-          {countMore(more) ? <Text style={{ color: colors.brand, fontWeight: '800' }}>{countMore(more)}</Text> : null}
-        </Tap>
-        <Tap onPress={exportCsv} label="Share these transactions as a spreadsheet" style={{ justifyContent: 'center', paddingHorizontal: 12, height: 38, borderRadius: 19, backgroundColor: colors.card }}>
-          <Text style={{ color: colors.text, fontWeight: '800', fontSize: 13 }}>CSV</Text>
-        </Tap>
-        <Tap onPress={exportPdf} disabled={exporting} label="Download these transactions as PDF"
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 38, borderRadius: 19, backgroundColor: colors.brand }}>
-          {exporting ? <ActivityIndicator size="small" color={colors.onBrand} /> : <Ionicons name="download-outline" size={17} color={colors.onBrand} />}
-          <Text style={{ color: colors.onBrand, fontWeight: '800', fontSize: 13 }}>PDF</Text>
-        </Tap>
-        </View>
+        {iconBtn('search', 'Search', () => { setSearching(!searching); if (searching) setQ(''); }, 0, searching)}
+        {iconBtn('options-outline', 'More filters', () => setSheet(true), countMore(more))}
+        {exporting ? <View style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={colors.brand} /></View> : iconBtn('download-outline', 'Export as PDF or CSV', exportMenu)}
       </View>
-      {banks.length > 0 && bankStrip}
+      {searching && (
+        <Animated.View entering={reduce ? undefined : FadeInDown.duration(220)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.card, borderRadius: radius.md, paddingHorizontal: 14, height: 44 }}>
+          <Ionicons name="search" size={18} color={colors.textMuted} />
+          <TextInput autoFocus value={q} onChangeText={setQ} placeholder="Search merchant, bank or reference" placeholderTextColor={colors.textMuted}
+            accessibilityLabel="Search transactions" style={{ flex: 1, color: colors.text, fontSize: 15 }} autoCorrect={false} />
+          {!!q && <Tap onPress={() => setQ('')} label="Clear search"><Ionicons name="close-circle" size={18} color={colors.textMuted} /></Tap>}
+        </Animated.View>
+      )}
       <View style={{ marginHorizontal: -space.lg }}>
         <FlatList horizontal showsHorizontalScrollIndicator={false} data={RANGES} keyExtractor={(x) => x.id} contentContainerStyle={{ paddingHorizontal: space.lg, gap: 8 }}
           renderItem={({ item }) => {
-            const on = range === item.id;
+            const on = range === item.id && !custom;
             return (
               <Tap onPress={() => { setRange(item.id); if (item.id !== 'pick') setDay(null); }} label={`Date: ${item.label}`}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 36, borderRadius: 18, backgroundColor: on ? colors.brand : colors.card, borderWidth: on ? 0 : 1, borderColor: colors.border }}>
@@ -197,7 +208,7 @@ export function TransactionsScreen() {
             );
           }} />
         {range === 'pick' && (
-          <FlatList horizontal showsHorizontalScrollIndicator={false} inverted={false} data={days} keyExtractor={(d) => d.k} style={{ marginTop: 10 }} contentContainerStyle={{ paddingHorizontal: space.lg, gap: 8 }}
+          <FlatList horizontal showsHorizontalScrollIndicator={false} data={days} keyExtractor={(d) => d.k} style={{ marginTop: 10 }} contentContainerStyle={{ paddingHorizontal: space.lg, gap: 8 }}
             renderItem={({ item }) => {
               const on = day === item.k;
               const d = new Date(`${item.k}T12:00:00Z`);
@@ -212,47 +223,65 @@ export function TransactionsScreen() {
             }} />
         )}
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.card, borderRadius: radius.md, paddingHorizontal: 14, height: 42 }}>
-        <Ionicons name="search" size={18} color={colors.textMuted} />
-        <TextInput value={q} onChangeText={setQ} placeholder="Search merchant, bank or reference" placeholderTextColor={colors.textMuted}
-          accessibilityLabel="Search transactions" style={{ flex: 1, color: colors.text, fontSize: 15 }} autoCorrect={false} />
-        {!!q && <Tap onPress={() => setQ('')} label="Clear search"><Ionicons name="close-circle" size={18} color={colors.textMuted} /></Tap>}
+    </View>
+  );
+
+  /** Scrolls with the list: one summary card whose Spent / Received halves double as the debit/credit filter, then banks. */
+  const summary = (
+    <View style={{ gap: space.md, paddingTop: space.md }}>
+      <View style={{ backgroundColor: colors.card, borderRadius: 22, padding: 16, gap: 14, borderWidth: 1, borderColor: colors.border }}>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
+          <Text style={{ color: colors.textMuted, fontSize: 12.5, fontWeight: '700', letterSpacing: 0.5 }}>{(custom ? 'CUSTOM DATES' : RANGES.find((r) => r.id === range)!.label).toUpperCase()}</Text>
+          <Text style={{ color: colors.textMuted, fontSize: 12.5 }}>{sections.rows.length} transaction{sections.rows.length === 1 ? '' : 's'}</Text>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          {([['debit', 'Spent', tot.d, colors.expense, 'arrow-up'], ['credit', 'Received', tot.c, colors.income, 'arrow-down']] as const).map(([id, label, amt, col, icon]) => {
+            const on = filter === id;
+            return (
+              <Tap key={id} onPress={() => setFilter(on ? 'all' : id)} label={on ? `Showing ${label}. Tap to show all` : `Show only ${label}`}
+                style={{ flex: 1, borderRadius: 16, padding: 12, backgroundColor: on ? col + '22' : colors.cardAlt, borderWidth: 1.5, borderColor: on ? col : 'transparent' }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: col + '26', alignItems: 'center', justifyContent: 'center' }}><Ionicons name={icon} size={12} color={col} /></View>
+                  <Text style={{ color: colors.textMuted, fontSize: 12.5, fontWeight: '600' }}>{label}</Text>
+                  {on && <Ionicons name="checkmark-circle" size={14} color={col} style={{ marginLeft: 'auto' }} />}
+                </View>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: col, fontSize: 22, fontWeight: '800', letterSpacing: -0.5, marginTop: 6 }}>{formatINR(amt)}</Text>
+              </Tap>
+            );
+          })}
+        </View>
+        <Text style={{ color: colors.textMuted, fontSize: 12.5 }}>Net <Text style={{ color: net < 0 ? colors.expense : colors.income, fontWeight: '800' }}>{net < 0 ? '−' : '+'}{formatINR(Math.abs(net))}</Text>  ·  tap Spent or Received to filter</Text>
       </View>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        {FILTERS.map((f) => {
-          const on = filter === f.id;
-          return (
-            <Tap key={f.id} onPress={() => setFilter(f.id)} label={`Show ${f.label}`}
-              style={{ paddingHorizontal: 18, height: 36, borderRadius: 18, justifyContent: 'center', backgroundColor: on ? colors.chipOn : colors.card }}>
-              <Text style={{ color: on ? colors.onChip : colors.textMuted, fontWeight: '700', fontSize: 13 }}>{f.label}</Text>
-            </Tap>
-          );
-        })}
-      </View>
-      <View style={{ flexDirection: 'row', backgroundColor: colors.card, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 12 }}>
-        {[['Transactions', String(sections.rows.length), colors.text, 0.7], ['Debit', formatINR(tot.d), colors.expense, 1.2], ['Credit', formatINR(tot.c), colors.income, 1.2]].map(([k, v, col, flex]) => (
-          <View key={String(k)} style={{ flex: flex as number, paddingRight: 6 }}>
-            <Text numberOfLines={1} style={{ color: colors.textMuted, fontSize: 11.5 }}>{k}</Text>
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65} style={{ color: col as string, fontSize: 15, fontWeight: '800', marginTop: 0 }}>{v}</Text>
-          </View>
-        ))}
-      </View>
+      {banks.length > 1 && (
+        <View style={{ gap: 8 }}>
+          <Text style={{ color: colors.textMuted, fontSize: 12.5, fontWeight: '700', letterSpacing: 0.5 }}>BY BANK OR APP</Text>
+          {bankStrip}
+        </View>
+      )}
+      {activeExtras.length > 0 && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text numberOfLines={1} style={{ flex: 1, color: colors.textMuted, fontSize: 12.5 }}>Filtered: {activeExtras.join(' · ')}</Text>
+          <Tap onPress={clearAll} label="Clear all filters"><Text style={{ color: colors.brand, fontWeight: '800', fontSize: 13 }}>Clear all</Text></Tap>
+        </View>
+      )}
     </View>
   );
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      {/* Pinned: title, banks, dates, search, filters and totals stay on screen; only the transactions scroll. Wide rows scroll sideways. */}
-      <View style={{ paddingHorizontal: space.lg, borderBottomWidth: 1, borderBottomColor: colors.border }}>{header}</View>
+      <View style={{ paddingHorizontal: space.lg }}>{header}</View>
       <SectionList
         sections={sections.data}
         keyExtractor={(t) => t.id}
         stickySectionHeadersEnabled
+        ListHeaderComponent={summary}
         contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: 130 }}
         ListEmptyComponent={ready ? (
           <Card style={{ alignItems: 'center', marginTop: space.lg }}>
-            <Text style={{ color: colors.text, fontWeight: '700' }}>{!allTxns.length ? 'No transactions yet' : range === 'today' && !q && filter === 'all' && !selected ? 'No transactions today yet' : 'Nothing matches'}</Text>
-            <Text style={{ color: colors.textMuted, marginTop: 4, textAlign: 'center' }}>{!allTxns.length ? 'Allow SMS access from the Home tab to load your bank alerts.' : range === 'today' ? 'New payments appear here the moment they happen. Tap "All time" or another date above to see earlier ones.' : 'Try a different date, bank, filter or search.'}</Text>
+            <Ionicons name="receipt-outline" size={34} color={colors.textMuted} />
+            <Text style={{ color: colors.text, fontWeight: '700', marginTop: 6 }}>{!allTxns.length ? 'No transactions yet' : range === 'today' && !activeExtras.length ? 'No transactions today yet' : 'Nothing matches'}</Text>
+            <Text style={{ color: colors.textMuted, marginTop: 4, textAlign: 'center' }}>{!allTxns.length ? 'Allow SMS access from the Home tab to load your bank alerts, or import a statement from Profile.' : range === 'today' && !activeExtras.length ? 'New payments appear here the moment they happen. Tap “All time” or another date above to see earlier ones.' : 'Try a different date or clear the filters.'}</Text>
+            {activeExtras.length > 0 && <View style={{ marginTop: 10 }}><Tap onPress={clearAll} label="Clear all filters"><Text style={{ color: colors.brand, fontWeight: '800' }}>Clear all filters</Text></Tap></View>}
           </Card>
         ) : undefined}
         renderSectionHeader={({ section: s }) => (

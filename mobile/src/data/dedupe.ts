@@ -2,6 +2,18 @@ import { newestFirst, type Transaction } from '@upi/core';
 import { bankOf } from './banks';
 
 const WINDOW_MS = 3 * 60_000;
+/** A bank re-delivering the very same reference-less SMS can land hours later with a new timestamp. */
+const RESEND_WINDOW_MS = 3 * 3600_000;
+const smsText = (t: Transaction) => t.originals.flatMap((o) => {
+  const p = o.payload as { address?: string; body?: string } | null;
+  return p?.address && p.body ? [`${p.address}|${p.body.replace(/\s+/g, ' ').trim()}`] : [];
+});
+/** Byte-identical alert text from the same sender, with no reference to tell two payments apart. */
+const sameText = (a: Transaction, b: Transaction) => {
+  if (a.reference || b.reference) return false;
+  const ka = smsText(a), kb = smsText(b);
+  return ka.length > 0 && ka.some((k) => kb.includes(k));
+};
 /** Same bank, ignoring which account number the SMS mentioned (some SMS omit it). */
 const brand = (t: Transaction) => bankOf(t).id.split(':')[0]!;
 
@@ -28,7 +40,8 @@ export function dedupeNear(all: Transaction[]): { update: Transaction[]; remove:
     for (const t of list) {
       const at = Date.parse(t.occurredAt);
       const twin = survivors.find((s) =>
-        Math.abs(Date.parse(s.occurredAt) - at) <= WINDOW_MS &&
+        (Math.abs(Date.parse(s.occurredAt) - at) <= WINDOW_MS ||
+          (Math.abs(Date.parse(s.occurredAt) - at) <= RESEND_WINDOW_MS && sameText(s, t))) &&
         !(s.reference && t.reference && s.reference !== t.reference));
       if (!twin) { survivors.push(t); continue; }
       const i = survivors.indexOf(twin);

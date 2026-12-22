@@ -53,6 +53,8 @@ interface StoreCtx {
   now: Date;
   refresh: () => Promise<void>;
   addManual: (raw: Omit<RawTransaction, 'source'>, categoryId?: string) => Promise<{ ok: boolean; message: string }>;
+  /** Adds statement rows (already parsed); anything already stored is matched, never counted twice. */
+  importRows: (rows: RawTransaction[]) => Promise<{ added: number; matched: number; rejected: number }>;
   setBudget: (paise: number) => Promise<void>;
   removeTxn: (id: string) => Promise<void>;
   reset: () => Promise<void>;
@@ -125,6 +127,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     await refresh();
     pushToServer();
     return { ok: true, message: r.outcome === 'merged' ? 'Matched an existing transaction — not counted twice.' : 'Transaction saved.' };
+  }, [refresh]);
+
+  const importRows = useCallback<StoreCtx['importRows']>(async (rows) => {
+    const at = new Date();
+    const existing = await db.loadAll();
+    const { results, store } = ingestBatch(rows, { existing, consents: [], now: at });
+    await db.upsertMany(changedOnly(store, existing));
+    await refresh();
+    pushToServer();
+    return { added: results.filter((r) => r.outcome === 'saved').length, matched: results.filter((r) => r.outcome === 'merged').length, rejected: results.filter((r) => r.outcome === 'rejected').length };
   }, [refresh]);
 
   const removeTxn = useCallback(async (id: string) => { await db.deleteMany([id]); await refresh(); pushToServer([id]); }, [refresh]);
@@ -523,8 +535,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [ready, signedIn, dashboard, txns, limits, now]);
 
   const value = useMemo(
-    () => ({ ready, txns, hidden, updateTxn, setHidden, lists, saveList, dashboard, budgetPaise, limits, setLimit, prefs, setPrefs, notifs, clearNotifs, testAlert, isDemo, error, now, refresh, addManual, setBudget, removeTxn, reset, syncDevice, lastSync, server, pushToServer, signIn }),
-    [ready, txns, hidden, updateTxn, setHidden, lists, saveList, dashboard, budgetPaise, limits, setLimit, prefs, setPrefs, notifs, clearNotifs, testAlert, isDemo, error, now, refresh, addManual, setBudget, removeTxn, reset, syncDevice, lastSync, server, pushToServer, signIn],
+    () => ({ ready, txns, hidden, updateTxn, setHidden, lists, saveList, dashboard, budgetPaise, limits, setLimit, prefs, setPrefs, notifs, clearNotifs, testAlert, isDemo, error, now, refresh, addManual, importRows, setBudget, removeTxn, reset, syncDevice, lastSync, server, pushToServer, signIn }),
+    [ready, txns, hidden, updateTxn, setHidden, lists, saveList, dashboard, budgetPaise, limits, setLimit, prefs, setPrefs, notifs, clearNotifs, testAlert, isDemo, error, now, refresh, addManual, importRows, setBudget, removeTxn, reset, syncDevice, lastSync, server, pushToServer, signIn],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

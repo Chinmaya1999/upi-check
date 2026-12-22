@@ -11,6 +11,8 @@ import { setAvatarLocal } from '../data/avatar';
 import { EditProfile } from './EditProfile';
 import { FeedbackModal } from './FeedbackModal';
 import { SyncCard } from '../components/SyncCard';
+import { StatementImport } from '../components/StatementImport';
+
 import { clearProfile, saveProfile, unlock, type Profile } from '../data/session';
 import * as api from '../data/api';
 import { API_URL, APP_VERSION } from '../config';
@@ -59,6 +61,7 @@ export function ProfileScreen({ profile, onProfile, onSignOut, onBack }: { profi
   }, [page]);
   const [editing, setEditing] = useState(false);
   const [sources, setSources] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [feedback, setFeedback] = useState(false);
   const [secure, setSecure] = useState(true);
   const [lockCard, setLockCard] = useState(false);
@@ -196,6 +199,8 @@ export function ProfileScreen({ profile, onProfile, onSignOut, onBack }: { profi
       <Section title="Data & backup">
         <Row first icon="phone-portrait-outline" tint="#0EA5E9" title="Live data from this phone" sub="Bank SMS and payment-app access" onPress={() => setSources(!sources)} right={<Ionicons name={sources ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />} />
         {sources && <View style={{ padding: 12 }}><SyncCard /></View>}
+        <Row icon="document-text-outline" tint="#F59E0B" title="Import a statement" sub="For apps like slice that send no SMS or alert" onPress={() => setImporting(!importing)} right={<Ionicons name={importing ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />} />
+        {importing && <View style={{ padding: 12 }}><StatementImport /></View>}
         <Row icon="cloud-upload" tint="#14B8A6" title="Back up now" sub={backup} onPress={() => { pushToServer(); }} />
         <Row icon="apps" tint="#64748B" title="Home-screen widgets" sub="Long-press your home screen → Widgets → PaisaDuniya" />
       </Section>
