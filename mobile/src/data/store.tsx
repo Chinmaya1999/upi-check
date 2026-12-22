@@ -26,7 +26,7 @@ const failed = (title: string) => (e: unknown) => Alert.alert(title, (e as Error
 /** The user's own entries that are not transactions. Stored on the phone only. */
 export interface Lists { goals: Goal[]; bills: Bill[]; debts: Debt[]; holdings: Holding[]; budgets: ExtraBudget[] }
 const NO_LISTS: Lists = { goals: [], bills: [], debts: [], holdings: [], budgets: [] };
-export type TxnEdit = Partial<Pick<Transaction, 'merchant' | 'categoryId' | 'amountPaise' | 'direction' | 'occurredAt'>>;
+export type TxnEdit = Partial<Pick<Transaction, 'merchant' | 'categoryId' | 'amountPaise' | 'direction' | 'occurredAt' | 'gst'>>;
 
 export interface SyncResult { added: number; scannedSms: number; message: string }
 

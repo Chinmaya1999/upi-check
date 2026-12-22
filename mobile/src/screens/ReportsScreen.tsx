@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, ScrollView, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Alert, KeyboardAvoidingView, Modal, ScrollView, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { newestFirst, CATEGORIES, addDays, dayKeyOf, formatINR, parseDayInput, periodReport, type Transaction } from '@upi/core';
@@ -7,10 +7,11 @@ import { space, useTheme } from '../theme';
 import { useStore } from '../data/store';
 import { Button, Card, Eyebrow, Tap } from '../components/ui';
 import { Chips, Field, Line, Muted } from '../components/form';
+import { DEFAULT_GST, buildGst, gstRows, isTaxable, loadGst, saveGst, type GstMap } from '../data/gst';
 import { bankOf } from '../data/banks';
 import { weekStart } from '../data/budgets';
 import { buildPdf } from '../data/pdf';
-import { rowsToCsv } from '../data/reports';
+import { rowsToCsv, sheetOf } from '../data/reports';
 import { saveReportFile, shareReportFile } from '../data/inbox';
 import { timeLabel } from '../components/TransactionRow';
 import { dayLabel } from './HistoryScreen';
@@ -30,6 +31,11 @@ export function ReportsScreen({ visible, onClose }: { visible: boolean; onClose:
   const [fromText, setFrom] = useState('');
   const [toText, setTo] = useState('');
   const today = dayKeyOf(now);
+  const [gstOn, setGstOn] = useState(false);
+  const [editGst, setEditGst] = useState(false);
+  const [gst, setGst] = useState<GstMap>(DEFAULT_GST);
+  useEffect(() => { loadGst().then(setGst); }, []);
+  const setEntry = (id: string, patch: Partial<GstMap[string]>) => setGst((g) => { const n = { ...g, [id]: { ...{ hsn: '', rate: 0 }, ...g[id], ...patch } }; saveGst(n).catch(() => {}); return n; });
   const monthFirst = `${today.slice(0, 7)}-01`;
   const lastEnd = addDays(monthFirst, -1);
   const [from, to] = span === 'day' ? [today, today] : span === 'week' ? [weekStart(today), today] : span === 'month' ? [monthFirst, today]
@@ -86,9 +92,33 @@ export function ReportsScreen({ visible, onClose }: { visible: boolean; onClose:
               {r.accounts.length ? <Card><Eyebrow>By bank and account</Eyebrow>{r.accounts.map((a) => <Line key={a.key} k={a.key} v={`−${formatINR(a.debitPaise)}  +${formatINR(a.creditPaise)}`} />)}</Card> : null}
               {r.incomeSources.length ? <Card><Eyebrow>Income from</Eyebrow>{r.incomeSources.slice(0, 10).map((s) => <Line key={s.name} k={s.name} v={formatINR(s.paise)} color={colors.income} />)}</Card> : null}
               <Plus feature="Report export">
+              <Card style={{ gap: 10 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: colors.text, fontWeight: '800' }}>GST working sheet</Text>
+                    <Muted>Adds HSN/SAC, GST rate, taxable value and CGST/SGST to the spreadsheet, with a total for each code and rate.</Muted>
+                  </View>
+                  <Switch value={gstOn} onValueChange={setGstOn} trackColor={{ true: colors.brand }} accessibilityLabel="Include GST working sheet" />
+                </View>
+                {gstOn && (
+                  <>
+                    <Tap onPress={() => setEditGst(!editGst)} label="Edit HSN and GST rates" style={{ alignSelf: 'flex-start' }}>
+                      <Text style={{ color: colors.brand, fontWeight: '800' }}>{editGst ? 'Hide HSN/SAC and rates' : 'Edit HSN/SAC and rates by category'}</Text>
+                    </Tap>
+                    {editGst && CATEGORIES.filter((c) => isTaxable(c.id)).map((c) => (
+                      <View key={c.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <Text style={{ flex: 1.3, color: colors.text, fontSize: 13.5 }}>{c.label}</Text>
+                        <Field label="HSN/SAC" value={gst[c.id]?.hsn ?? ''} onChangeText={(v) => setEntry(c.id, { hsn: v.replace(/\D/g, '').slice(0, 8) })} keyboardType="number-pad" style={{ flex: 1.2 }} />
+                        <Field label="GST %" value={String(gst[c.id]?.rate ?? 0)} onChangeText={(v) => setEntry(c.id, { rate: Math.min(40, Number(v.replace(/[^0-9.]/g, '')) || 0) })} keyboardType="decimal-pad" style={{ flex: 0.8 }} />
+                      </View>
+                    ))}
+                    <Muted>These are starting guesses by category. The right code and rate depend on what you bought and are printed on the supplier’s invoice. A bank alert is not a tax invoice, so use this as a working sheet for your accountant, not as proof for claiming input tax credit.</Muted>
+                  </>
+                )}
+              </Card>
               <Button title="Save PDF" onPress={() => run(async () => Alert.alert('Saved', `Saved to ${await saveReportFile(name('pdf'), pdf(), 'application/pdf')}`))} />
               <Button title="Share PDF (email, WhatsApp…)" variant="ghost" onPress={() => run(() => shareReportFile(name('pdf'), pdf(), 'application/pdf', 'PaisaDuniya report'))} />
-              <Button title="Share spreadsheet (opens in Excel)" variant="ghost" onPress={() => run(() => shareReportFile(name('csv'), rowsToCsv(rows(), summary()), 'text/csv', 'PaisaDuniya report'))} />
+              <Button title="Share spreadsheet (opens in Excel)" variant="ghost" onPress={() => run(() => shareReportFile(name('csv'), (gstOn ? sheetOf(gstRows(buildGst(rows(), gst), `${from} to ${to}`)) : rowsToCsv(rows(), summary())), 'text/csv', 'PaisaDuniya report'))} />
               </Plus>
             </>
           )}

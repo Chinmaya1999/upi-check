@@ -71,6 +71,8 @@ export interface Transaction {
   hidden?: boolean;
   /** Changed by the user: automatic re-labelling leaves it alone. */
   edited?: boolean;
+  /** Supplier tax-invoice details the user typed in, for the GST working sheet. A code or rate here overrides the category default. */
+  gst?: { gstin?: string; invoiceNo?: string; invoiceDate?: string; hsn?: string; rate?: number };
   fingerprint: string;
   /** Fingerprints of every raw record merged in, so re-importing any of them is a no-op. */
   altFingerprints: string[];

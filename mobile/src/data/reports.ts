@@ -27,6 +27,7 @@ export function buildReport(txns: Transaction[], period: Period, now: Date): Rep
   };
 }
 
+export const sheetOf = (rows: (string | number)[][]) => sheet(rows);
 const sheet = (rows: (string | number)[][]) => '\uFEFF' + rows.map((row) => row.map(csv).join(',')).join('\n');
 const HEAD = ['Date', 'Time', 'Type', 'Amount (₹)', 'Merchant', 'Category', 'Paid via', 'Reference', 'Details'];
 const rowOf = (t: Transaction) => [
